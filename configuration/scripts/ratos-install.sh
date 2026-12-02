@@ -6,6 +6,8 @@ CFG_DIR=$(realpath "$SCRIPT_DIR/..")
 
 # shellcheck source=./configuration/scripts/ratos-common.sh
 source "$SCRIPT_DIR"/ratos-common.sh
+# shellcheck source=./configuration/scripts/klippy-requirements.sh
+source "$SCRIPT_DIR"/klippy-requirements.sh
 
 install_dependencies()
 {
@@ -48,5 +50,6 @@ install_udev_rules
 install_beacon
 install_hooks
 install_dependencies
+ensure_klipper_pip_requirements
 ensure_sudo_command_whitelisting
 verify_registered_extensions
