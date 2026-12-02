@@ -21,6 +21,10 @@ on:
 
   workflow_dispatch:
 
+  # RatOS INDX Edition: called by indx-publish.yml, so a deployment is only
+  # published after lint, typecheck and tests pass.
+  workflow_call:
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
@@ -87,7 +91,9 @@ jobs:
       - name: Checkout Klipper
         uses: actions/checkout@v4
         with:
-          repository: klipper3d/klipper
+          # RatOS INDX Edition runs on Kalico + RatOS patches (see docs/indx/PLAN.md)
+          repository: CPBPILOT/klipper
+          ref: indx/v2.1.x
           path: "klipper"
 
       - name: Checkout Moonraker

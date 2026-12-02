@@ -1,0 +1,89 @@
+# RatOS INDX Edition: test the source branch, then publish the built app to the
+# deployment branch that printers install and update from (via Moonraker, see
+# configuration/moonraker.conf). Mirrors upstream's publish-v2.1.x.yml, but runs on
+# push (workflow_run only works for workflows on the default branch) and gates the
+# publish on ci.yml in the same run.
+name: "INDX: test and publish"
+
+on:
+  push:
+    branches:
+      - "indx/v2.1.x"
+    paths:
+      # Only changes that reach printers trigger a deployment, so doc-only pushes
+      # don't show "update available" on every printer.
+      - "src/**"
+      - "configuration/**"
+      - "scripts/*.sh"
+      - ".github/workflows/indx-publish.yml"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: indx-publish-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Lint, typecheck and tests
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Build and publish to indx/v2.1.x-deployment
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      SOURCE_BRANCH: indx/v2.1.x
+      TARGET_BRANCH: indx/v2.1.x-deployment
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.1
+          run_install: false
+
+      # Printers run the configurator on Node 18 (ratos-update.sh: ensure_node_18)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18.x
+          cache: pnpm
+          cache-dependency-path: src/pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: ./src
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        working-directory: ./src
+        run: pnpm build
+
+      - name: Build cli
+        working-directory: ./src
+        run: pnpm build:cli
+
+      # Same layout as upstream deployments: sources removed, src/ renamed to app/
+      - name: Delete files not needed in deployment
+        working-directory: ./src
+        run: rm -rf __tests__ app pages components coverage data helpers hooks moonraker env recoil server utils zods test-setup.ts test-setup-global.ts vitest.config.mts tsconfig.vitest.json copy-files-from-to.json components.json postcss.config.js prettier.config.mjs tailwind.config.ts
+
+      - name: Rename src/ to app/
+        run: mv src app
+
+      - name: Fix .env paths pointing to src/
+        working-directory: ./app
+        run: sed -i 's|/src/scripts|/app/scripts|g' .env
+
+      - name: Publish to ${{ env.TARGET_BRANCH }}
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: .
+          branch: ${{ env.TARGET_BRANCH }}
+          commit-message: |
+            Deploy ${{ env.SOURCE_BRANCH }}@${{ github.sha }}
+
+            https://github.com/${{ github.repository }}/commit/${{ github.sha }}
+          git-config-name: github-actions[bot]
+          git-config-email: 41898282+github-actions[bot]@users.noreply.github.com
