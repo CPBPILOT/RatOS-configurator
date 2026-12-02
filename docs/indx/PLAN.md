@@ -15,6 +15,7 @@ A RatOS edition that:
 - guides INDX calibration in the browser;
 - updates through Mainsail's update manager like stock RatOS;
 - can be built as an SD-card image;
+- **installs exactly like RatOS today:** download the image from GitHub Releases, flash it (Raspberry Pi Imager / balenaEtcher), boot, open `http://<printer>/configure` and follow the wizard;
 - is **configurable for other people's machines**: number of tools, docks at the front or rear, dock positions. Nothing is hard-coded to one printer.
 
 Decisions (2026-12-02):
@@ -212,7 +213,8 @@ OrcaSlicer/PrusaSlicer start and tool-change G-code (`START_PRINT INITIAL_TOOL=â
 
 ### Phase 8: Release (M)
 
-- Release image `v2.1.3-indx.1` from the same pipeline as the alpha, and tag the configurator (`source/v2.1.3-indx.1` / `v2.1.3-indx.1`).
+- Release image from the same pipeline as the alpha, published as a **GitHub Release** on `CPBPILOT/RatOS` with checksums, plus install docs that mirror RatOS's (flash, first boot and hotspot, wizard). Tag the configurator to match.
+- **Base OS decision for the release:** RatOS 2.1 images are Debian 11 (end-of-life Aug 2026, and Raspberry Pi 5 can't boot it). A Debian 12 / Raspberry Pi OS Bookworm base would add Pi 5 support and maintained packages, and its GCC 12 could build the INDX firmware on the printer. It's a bigger change to the image recipe and RatOS's scripts, so the alpha stays on Bullseye.
 - **Switch script for other RatOS users:** points an existing install's `~/ratos-configurator` at our deployment branch and migrates Klipper to Kalico, without reflashing. It has to handle printers still on the old `v2.1.x-deployment` branch with plain mainline Klipper.
 - Optionally, a 64-bit (`rpi64`) image. Upstream stopped publishing 64-bit Pi images after v2.0.1 because the CI build was too slow; for us it would give faster Python and PyPI wheels.
 
