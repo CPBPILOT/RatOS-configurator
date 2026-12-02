@@ -1,8 +1,8 @@
 # RatOS + Bondtech INDX: Implementation Plan
 
-Version 0.2 · 2026-12-02 · Status: **Phase 1 in progress**
+Version 0.3 · 2026-12-02 · Status: **Phase 1 nearly done; next is the build pipeline and the alpha image**
 
-**TL;DR:** We're building a RatOS edition ("RatOS INDX") that runs Bondtech's INDX tool changer and sets it up through the RatOS web wizard. Following Bondtech's recommendation, it runs on **Kalico** (a Klipper fork with INDX support built in) instead of RatOS's own December 2024 Klipper. The main work is in the configurator fork (wizard plus RatOS's Klipper config). The SD-card image comes last; an existing RatOS printer can switch over through the normal update mechanism.
+**TL;DR:** We're building our own RatOS image, "RatOS INDX", that runs Bondtech's INDX tool changer and sets it up through the RatOS web wizard. Following Bondtech's recommendation it runs on **Kalico** (a Klipper fork with INDX support built in) instead of RatOS's own December 2024 Klipper. An early **alpha image** goes onto a fresh SD card as soon as RatOS-on-Kalico is validated; after that, INDX features arrive through Mainsail's normal update button, and a release image is built at the end. The current SD card stays untouched as the fallback.
 
 ---
 
@@ -26,7 +26,9 @@ Decisions (2026-12-02):
 | Software on the printer today (2026-12-02) | configurator `v2.1.0-RC3-31` on the old `v2.1.x-deployment` branch (it never moved to upstream's `v2.1.x-deployment-2` line); Klipper mainline `b7233d119` (Dec 2024); Moonraker v0.9.3; beacon_klipper v2.0.0-34 |
 | Toolhead | Bondtech INDX Smart Head with **6 tools, docks at the front**, plus the INDX Eddy Current Scanner. Replaces the current EVA2 + Rapido + Orbiter + Beacon H. |
 | Firmware | **Kalico** (Bondtech's recommendation). RatOS's Klipper patches are carried on top. |
-| Base RatOS version | upstream **v2.1.3** (the printer currently runs v2.1.1) |
+| Base RatOS version | upstream **v2.1.3** |
+| Delivery | **Our own image** (`CPBPILOT/RatOS`) on a **new SD card**. The current card is left untouched as the fallback. |
+| Printer config | **Generated fresh** by the wizard. INDX shrinks the usable area (docks, per-tool offsets), so old values aren't carried over. |
 | Scope | Personal first; built so it can be shared |
 
 ## 2. How RatOS is put together
@@ -136,20 +138,39 @@ Sizes are relative (S, M, L).
 
 - Forks created; branches `indx/v2.1.x` created; this plan committed.
 - Read-only snapshot of the printer's config taken through Moonraker (`~/Projects/printer-snapshot-3-dp0/`, kept outside git).
-- **Still to do (you):** image the printer's current SD card and back up `~/printer_data/config` before anything on the printer changes.
+- Backups: not needed. The INDX edition goes on a **new SD card** and the current card stays untouched.
 
-### Phase 1: RatOS on Kalico (L, go/no-go)
+### Phase 1: RatOS on Kalico (L, go/no-go) — nearly done
 
 1. ✅ `CPBPILOT/klipper@indx/v2.1.x`: Kalico `main` with RatOS's 6 patches ported in 4 commits (`log_points`, reactor yields for large meshes, slow-template warnings, `split_delta_z` minimum 0.001), plus a test-double fix.
 2. ✅ Dev containers: `scripts/indx-dev/` (Bullseye/Python 3.9 test image, and a Kalico-CI firmware builder).
 3. ✅ Kalico's own test suite on the patched branch: no regressions against unpatched Kalico (see Risk 1).
-4. Batch-mode test: the printer's real V-Core 3 500 / Octopus config plus RatOS extensions on Kalico, no hardware. Fix RatOS extensions and macros as needed (Jinja2 3, `gcode_shell_command`).
-5. `klipper-fork-migration.sh` and `moonraker.conf`: point at `CPBPILOT/klipper@indx/v2.1.x` and the new pin, and reinstall Python requirements on migration (with `pillow==11.2.1` on 32-bit Pis). It must also handle printers coming from plain mainline Klipper on the old `v2.1.x-deployment` branch, like the first target.
-6. On the printer: Kalico with the current toolhead, **only if** the Beacon modules pass offline. Otherwise go straight to INDX in Phase 3.
+4. ✅ **Batch smoke tests** (`scripts/indx-dev/smoke-test.sh`, V-Core 3 500 / Octopus fixture) on Kalico:
+   - `G28`, Z tilt, a 900-point bed mesh with profile save/load, and a full `START_PRINT` → print → `END_PRINT` cycle all pass.
+   - This needed three RatOS fixes: `set_position` homing-axes format (`ratos_homing.py`) and the `motor_off` event signature (`named_offsets.py`, hybrid kinematics).
+   - Not covered yet: Beacon modules, nozzle priming (probe values are meaningless in batch mode), input shaper/resonance tools, IDEX/VAOC, hybrid kinematics.
+5. `klipper-fork-migration.sh` and `moonraker.conf`: point at `CPBPILOT/klipper@indx/v2.1.x` and the new pin, and reinstall Python requirements (with `pillow==11.2.1` on 32-bit Pis). For a fresh image this is simple; the switch path for existing printers (old `v2.1.x-deployment` branch, plain mainline Klipper) is needed in Phase 8.
 
-- **Gate:** if RatOS can't be made to run on Kalico, fall back to mainline Klipper (scanner deferred).
+- **Gate:** if RatOS can't be made to run on Kalico, fall back to mainline Klipper (scanner deferred). Currently passing.
 
-### Phase 2: INDX head flashing (M)
+### Phase 2: Build pipeline and alpha image (M)
+
+- **Configurator CI** on `CPBPILOT/RatOS-configurator`:
+  - build `indx/v2.1.x` into `indx/v2.1.x-deployment`, the prebuilt branch printers install and update from;
+  - run the smoke tests;
+  - build the INDX head firmware with Kalico's CI toolchain.
+- **Image recipe** (`CPBPILOT/RatOS@indx/v2.1.x`):
+  - point the configurator at our deployment branch and Klipper at `CPBPILOT/klipper@indx/v2.1.x` (Kalico);
+  - fix the setup script path (the recipe runs `scripts/setup.sh`, but deployment branches only have `app/scripts/setup.sh`; upstream's own `v2.1.0` tag has the same problem);
+  - pin `pillow==11.2.1` for the 32-bit build;
+  - set the version to `2.1.3-indx.0`;
+  - update CI (retired `upload-artifact`/`cache` versions, branch triggers);
+  - build `raspberry/rpi32` on GitHub Actions.
+- **You:** flash the alpha image onto the new SD card, boot it, and run the wizard to generate a fresh config.
+  - If the INDX head is already installed, go straight to Phase 3 hardware bring-up.
+  - If not, it can run with the current toolhead, but that needs the RatOS Beacon modules validated on Kalico first.
+
+### Phase 3: INDX head flashing (M)
 
 - Board definition `configuration/boards/bondtech-indx/`:
   - `board-definition.json`: toolboard, USB bootloader `04d8:e483`, jumper instructions with images from the INDX wiki;
@@ -160,9 +181,10 @@ Sizes are relative (S, M, L).
 - Add the head to `ratos flash`, so it's reflashed after firmware updates.
 - **Test:** Smart Head on the bench; flash from the wizard; MCU connects.
 
-### Phase 3: INDX Klipper config, RatOS-style (L)
+### Phase 4: INDX Klipper config, RatOS-style (L)
 
 - Vendor and adapt the macros (Risk 3): homing, M104/M109, LOAD_FILAMENT, save_variables, START_PRINT/END_PRINT/PAUSE/RESUME, `T0`…`Tn` generated from the tool count.
+- The printer.cfg templates (eg `templates/printers/v-core-3.ts`) write default `control: pid` values into `[extruder]`. INDX's induction heater must use `control: watermark`, so the templates need to branch on the hotend type.
 - Hardware definitions:
   - `hotends/bondtech-indx.cfg`: `sensor_type: indx`, watermark control, `smooth_time: 0.3`, max 300 °C;
   - `extruders/bondtech-indx-dx.cfg`: `rotation_distance: 5.7`, TMC2240 at 0.6 A;
@@ -172,32 +194,29 @@ Sizes are relative (S, M, L).
 - Geometry: docks front or rear, Y travel to the docks, endstops, mesh bounds, all from wizard input.
 - **Test:** the wiki's bring-up checks, then the docks and a first tool change from the console.
 
-### Phase 4: Wizard UI (L)
+### Phase 5: Wizard UI (L)
 
 - **Hardware Selection:** "Toolhead type: Conventional / Bondtech INDX". INDX locks the hotend, extruder, probe and toolboard.
 - **Toolboard Preparation:** an INDX flash flow (bootloader detection, jumper instructions, flash, detect `usb-Bondtech_INDX_*`).
 - **New "INDX tools & docks" step:** tool count (1–N), dock side (front/rear → `dock_dir`), `clearance_y`, non-printing tools, scanner yes/no, advanced seat-check thresholds.
+- **Printable area:** compute the area every tool can reach, from the dock clearance (Bondtech says it costs up to 28.5 mm of Y) and the calibrated per-tool XY offsets. Generate the axis limits and mesh bounds from it, and show the bed size to enter in the slicer. Recompute after offset calibration (Phase 6).
 - Zod schemas, config generation, tests.
 
-### Phase 5: Guided INDX calibration page (M–L)
+### Phase 6: Guided INDX calibration page (M–L)
 
 A `/configure/indx` page modelled on RatOS's VAOC page, covering: bring-up checks → load cell calibration → dock Y, then dock X for each tool → tool-change test → Z offsets (`CAL_Z`) and XY offsets → scanner calibration (drive current, then the eddy calibration) → input shaper on the LIS2DW. Values are saved automatically. Plus a status panel.
 
-### Phase 6: Slicer and docs (S)
+### Phase 7: Slicer and docs (S)
 
 OrcaSlicer/PrusaSlicer start and tool-change G-code (`START_PRINT INITIAL_TOOL=…`, `T{next_extruder}`), plus a docs page.
 
-### Phase 7: Distribution (M)
+### Phase 8: Release (M)
 
-- **Existing printer:** a one-time switch script points `~/ratos-configurator` at `CPBPILOT/RatOS-configurator@indx/v2.1.x-deployment` and runs the update. Updates then arrive through Mainsail.
-- **SD image** (`CPBPILOT/RatOS@indx/v2.1.x`):
-  - forks plus Kalico;
-  - version `2.1.3-indx.1`;
-  - fixed CI (`upload-artifact`/`cache` are on retired versions; the trigger only matches lowercase `v2.1.x`);
-  - built on GitHub Actions.
-- **Configurator CI:** build `indx/v2.1.x` into `indx/v2.1.x-deployment`, plus the INDX firmware binary.
+- Release image `v2.1.3-indx.1` from the same pipeline as the alpha, and tag the configurator (`source/v2.1.3-indx.1` / `v2.1.3-indx.1`).
+- **Switch script for other RatOS users:** points an existing install's `~/ratos-configurator` at our deployment branch and migrates Klipper to Kalico, without reflashing. It has to handle printers still on the old `v2.1.x-deployment` branch with plain mainline Klipper.
+- Optionally, a 64-bit (`rpi64`) image. Upstream stopped publishing 64-bit Pi images after v2.0.1 because the CI build was too slow; for us it would give faster Python and PyPI wheels.
 
-### Phase 8: Maintenance (ongoing)
+### Phase 9: Maintenance (ongoing)
 
 - Periodic Kalico rebases (see §4).
 - Merge upstream RatOS releases.
@@ -211,15 +230,12 @@ OrcaSlicer/PrusaSlicer start and tool-change G-code (`START_PRINT INITIAL_TOOL=�
   - batch-mode runs of generated RatOS configs (Octopus + INDX dictionaries);
   - configurator unit tests;
   - ShellCheck.
-- **On the printer, in stages:**
-  1. firmware switch;
+- **On the printer, in stages (new SD card):**
+  1. alpha image boots and the wizard generates a config;
   2. INDX on the bench;
   3. docks and tool changes;
   4. a multi-tool print.
-- **Rollback:**
-  - SD image of the current system;
-  - config backup;
-  - pointing the configurator back at upstream (RatOS's migration script then restores its own Klipper and the MCUs get reflashed).
+- **Rollback:** put the original SD card back, then **reflash the Octopus** from it. The new card will have put Kalico firmware on the Octopus, and the old card's Klipper won't talk to it until it's reflashed (`ratos flash` over SSH, or the configurator's flashing page). RatOS only reflashes automatically after Klipper updates, not on boot. This swap-back is to be verified once, before relying on it.
 
 ## 7. Out of scope for now
 
@@ -230,8 +246,10 @@ OrcaSlicer/PrusaSlicer start and tool-change G-code (`START_PRINT INITIAL_TOOL=�
 ## 8. Open items
 
 1. ~~Printer config, board MCU, Pi model and bitness~~: resolved 2026-12-02 (see §1).
-2. **Permission before touching the printer:** step 6 of Phase 1 (switching it to Kalico) is the first change on the printer. It needs the SD-card image backup first and an explicit go-ahead.
-3. Dock geometry once the docks are mounted (measured later by the calibration page).
+2. ~~SD-card backup~~: replaced by the new-SD-card plan (§1).
+3. **Is the INDX head already installed?** This decides whether the alpha image is first tested on the current toolhead (needs the Beacon modules on Kalico) or straight on INDX.
+4. Dock geometry once the docks are mounted (measured later by the calibration page).
+5. Before anything is changed on the printer over the network, ask first. Read-only access is fine.
 
 ## Appendix: local workspace (`~/Projects`)
 
