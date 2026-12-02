@@ -177,16 +177,24 @@ Sizes are relative (S, M, L).
 - **You:** once the printer is back together, flash the alpha image onto the new SD card, boot it, and run the wizard to generate a fresh config.
 - The RatOS Beacon modules on Kalico move to Phase 9 (only needed for sharing).
 
-### Phase 3: INDX head flashing (M)
+### Phase 3: INDX head flashing (M) — design done 2026-12-02
 
-- Board definition `configuration/boards/bondtech-indx/`:
-  - `board-definition.json`: toolboard, USB bootloader `04d8:e483`, jumper instructions with images from the INDX wiki;
-  - `firmware.config` (= Kalico's `board_configs/bondtech_indx_usb.config`);
-  - `compile.sh`/`flash.sh` (using the prebuilt firmware, per Risk 2);
-  - a udev rule for a stable device name;
+How RatOS flashes boards today: every path (wizard, `ratos flash`, the reflash after Klipper updates) calls `compileFirmware()`. That copies the board's `firmware.config`, stamps RatOS's naming serial `<board id>-<toolhead suffix>` into it, and runs `make` on the printer. It then flashes with `flash-path.sh` (toolboards running Klipper), the board's own script, or `dfu-flash.sh` (STM32 DFU only). None of this works for INDX, because its firmware needs C++20 (Risk 2) and its bootloader isn't STM32 DFU. The design:
+
+- **Prebuilt firmware in CI:** `indx-publish.yml` builds the head firmware from the pinned Kalico commit with Kalico's CI toolchain (Ubuntu 24.04, GCC 13 plus `libstdc++-arm-none-eabi-newlib`). It uses `board_configs/bondtech_indx_usb.config` with one change: the USB serial is RatOS's `bondtech-indx-t0` instead of the chip ID. The binary goes into the *deployment* at `configuration/boards/bondtech-indx/firmware/`, together with the Kalico commit it was built from. Host and firmware always match, because both come from the same deployment.
+- **Configurator:** a new `prebuiltFirmware` flag in the board schema. `compileFirmware()` copies the prebuilt binary instead of compiling, and every flash path uses the board's own `flash.sh` instead of `flash-path.sh`/`dfu-flash.sh`.
+- **`flash.sh`:** calls Kalico's own `scripts/flash_usb.py -t indx -s 0x4000` with the prebuilt binary, so Bondtech's exact procedure applies (CRC patch, then `dfu-util -d ,04d8:e483`).
+  - Pointed at `/dev/RatOS/bondtech-indx-t0`, it first sends the 1200-baud bootloader request, so reflashing after updates needs **no jumper**.
+  - Pointed at `04d8:e483`, it flashes a head already in its bootloader (CAN RESET jumper), which covers the first flash.
+- **udev:** RatOS's generic rule only names devices whose USB manufacturer is "Klipper"; the INDX reports "Bondtech". `98-bondtech-indx.rules` matches manufacturer "Bondtech" and product "INDX" and creates `/dev/RatOS/bondtech-indx-t0`. The bootloader reports "INDX Toolboard Bootloader", so the name exists only while firmware is running.
+- **Board definition** `configuration/boards/bondtech-indx/`:
+  - `board-definition.json`: toolboard, DFU `04d8:e483`, jumper instructions and photos from the INDX repo (GPLv3, attributed);
+  - `firmware.config`;
+  - `compile.sh` (checks the prebuilt binary) and `flash.sh`;
+  - the udev rule;
   - `toolboard-config.cfg`.
-- Add the head to `ratos flash`, so it's reflashed after firmware updates.
-- **Test:** Smart Head on the bench; flash from the wizard; MCU connects.
+  - The integrated driver needs a new driver entry: TMC2240, SPI, `rref: 24000`, 0.6 A.
+- **Test:** flash the bench head from the wizard (first flash with the jumper), confirm `/dev/RatOS/bondtech-indx-t0` and the MCU connection, then reflash without the jumper.
 
 ### Phase 4: INDX Klipper config, RatOS-style (L)
 
