@@ -129,7 +129,8 @@ class RatOSHybridCoreXYKinematics:
                 self.dc_module.home(homing_state)
             else:
                 self.home_axis(homing_state, axis, self.rails[axis])
-    def _motor_off(self, print_time):
+    def _motor_off(self, print_time=None):
+        # Klipper passes print_time with this event; Kalico doesn't.
         self.limits = [(1.0, -1.0)] * 3
     def _check_endstops(self, move):
         end_pos = move.end_pos

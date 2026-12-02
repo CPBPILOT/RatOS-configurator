@@ -9,6 +9,22 @@
 #
 # This file may be distributed under the terms of the GNU GPLv3 license.
 
+import inspect
+
+
+def _z_homing_axes(toolhead):
+    # ToolHead.set_position() takes the axes to mark as homed. Older Klipper
+    # expects axis indexes (eg [2]); current Klipper and Kalico expect axis
+    # names (eg "z"), and silently ignore indexes. Detect the API from the
+    # parameter's default value: "" for names, () for indexes.
+    try:
+        default = inspect.signature(toolhead.set_position).parameters[
+            'homing_axes'].default
+    except (TypeError, ValueError, KeyError):
+        default = ()
+    return "z" if isinstance(default, str) else [2]
+
+
 class RatOSHoming:
     def __init__(self, config):
         self.printer = config.get_printer()
@@ -39,7 +55,8 @@ class RatOSHoming:
                 if 'z' not in kin_status['homed_axes']:
                     # Always perform the z_hop if the Z axis is not homed
                     pos[2] = 0
-                    toolhead.set_position(pos, homing_axes=[2])
+                    toolhead.set_position(
+                        pos, homing_axes=_z_homing_axes(toolhead))
                     toolhead.manual_move([None, None, self.z_hop],
                                         self.z_hop_speed)
                     if hasattr(toolhead.get_kinematics(), "note_z_not_homed"):
