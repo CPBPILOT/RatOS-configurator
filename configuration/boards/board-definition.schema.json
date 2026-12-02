@@ -67,6 +67,10 @@
 			"description": "Whether to disable automatic flashing of this board",
 			"type": "boolean"
 		},
+		"prebuiltFirmware": {
+			"description": "Firmware is built by CI and shipped in the board directory as firmware/<firmwareBinaryName> instead of being compiled on the printer. All flash methods use the board's flashScript.",
+			"type": "boolean"
+		},
 		"hasQuirksFiles": {
 			"description": "Whether this board has a quirks file that needs to be loaded (must be called quirks.cfg and quirks-toolboard.cfg)",
 			"type": "boolean"
