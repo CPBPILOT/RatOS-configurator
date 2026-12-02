@@ -1,0 +1,30 @@
+# Development/test image for the RatOS INDX edition.
+#
+# Mirrors the software environment of a RatOS v2.1 printer (Debian 11
+# "Bullseye", Python 3.9) and adds the cross compilers needed to build
+# Klipper/Kalico MCU firmware and data dictionaries:
+#   - arm-none-eabi: STM32 boards (eg, BTT Octopus 1.1) and the INDX head (SAME51)
+#   - avr: the atmega2560 dictionary used by Kalico's own test suite
+#
+# Build:  podman build -t localhost/ratos-indx-dev:bullseye scripts/indx-dev
+# Use:    scripts/indx-dev/run.sh <command>   (see README.md)
+#
+# Note: Debian 11 reached end of life in Aug 2026 and its security mirror
+# is being emptied, so this image avoids upgrading packages that only exist
+# there (git is already part of the base image).
+FROM docker.io/library/python:3.9-bullseye
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential pkg-config libffi-dev libncurses-dev libusb-1.0-0-dev \
+        gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi \
+        gcc-avr binutils-avr avr-libc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Virtualenv lives on a named volume (mounted at /opt/venv) so Python
+# packages survive container restarts; see run.sh.
+ENV VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/venv/bin:$PATH \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /work

@@ -1,0 +1,9 @@
+# Replacements for Kalico's pinned Python requirements on 32-bit Raspberry Pi OS
+# (RatOS Bullseye images, Python 3.9), applied on top of klippy-requirements-overrides.txt.
+# Used by ratos-update.sh (ensure_klipper_pip_requirements): each package listed here
+# replaces Kalico's pin.
+#
+# pillow: Kalico pins 11.3.0 (pulled in by matplotlib), which has no armv7l wheel on
+#   piwheels. Building it on a Pi is slow and needs extra -dev packages. 11.2.1 is the
+#   newest version with a piwheels wheel; matplotlib only requires pillow>=8.
+pillow==11.2.1

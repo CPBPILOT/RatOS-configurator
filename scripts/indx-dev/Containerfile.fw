@@ -1,0 +1,22 @@
+# Firmware builder for the INDX Smart Head (SAME51, C++20).
+#
+# Uses the same toolchain as Kalico's CI (scripts/Dockerfile-build in Kalico:
+# Ubuntu 24.04 + gcc-arm-none-eabi 13.2). RatOS's Bullseye images ship GCC 8.3,
+# which cannot build the INDX firmware (-std=c++20), so INDX firmware for RatOS
+# is built here (and in CI) and flashed as a prebuilt binary.
+#
+# Build:  podman build -t localhost/ratos-indx-fw:noble -f scripts/indx-dev/Containerfile.fw scripts/indx-dev
+# Use:    scripts/indx-dev/build-indx-firmware.sh
+FROM docker.io/library/ubuntu:24.04
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        make python3 git ca-certificates \
+        gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi \
+        libstdc++-arm-none-eabi-newlib \
+    && rm -rf /var/lib/apt/lists/*
+# libstdc++-arm-none-eabi-newlib provides the C++ headers the INDX sources
+# include (<optional>, <cstdint>, ...). Kalico's CI gets it as an apt
+# "recommends" of gcc-arm-none-eabi; here it is listed explicitly.
+
+WORKDIR /work
