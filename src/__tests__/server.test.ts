@@ -16,7 +16,8 @@ import { ToolheadHelper } from '@/helpers/toolhead';
 import { getBoardChipId } from '@/helpers/board';
 import { constructKlipperConfigUtils } from '@/server/helpers/klipper-config';
 import { sensorlessXTemplate, sensorlessYTemplate } from '@/templates/extras/sensorless-homing';
-import { readFile } from 'fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'fs/promises';
+import os from 'os';
 import { PrinterConfiguration, SerializedPrinterConfiguration } from '@/zods/printer-configuration';
 import { PrinterDefinition } from '@/zods/printer';
 import { Accelerometer } from '@/zods/hardware';
@@ -944,6 +945,31 @@ describe('server', async () => {
 				expect(thFirmware.split('\n').filter((l) => l.includes(`CONFIG_USB_SERIAL_NUMBER="${chipId}"`)).length).toEqual(
 					1,
 				);
+			}
+		});
+		test('uses prebuilt firmware instead of compiling', async () => {
+			const config = await loadSerializedConfig(path.join(__dirname, 'fixtures', 'idex-config.json'));
+			const boardDir = await mkdtemp(path.join(os.tmpdir(), 'ratos-prebuilt-'));
+			const binaryName = `firmware-prebuilt-test-${process.pid}.bin`;
+			await mkdir(path.join(boardDir, 'firmware'));
+			await writeFile(path.join(boardDir, 'firmware', binaryName), 'prebuilt-binary');
+			await writeFile(path.join(boardDir, 'firmware.config'), 'CONFIG_MCU="same51j19a"\n');
+			const board = {
+				...config.controlboard,
+				path: boardDir,
+				firmwareBinaryName: binaryName,
+				prebuiltFirmware: true,
+			} as typeof config.controlboard;
+			const dataDir = serverSchema.parse(process.env).RATOS_DATA_DIR;
+			await mkdir(dataDir, { recursive: true });
+			try {
+				const result = await compileFirmware(board, undefined, false);
+				expect(result.stdout).toContain('Using prebuilt firmware');
+				expect((await readFile(path.join(dataDir, binaryName))).toString()).toBe('prebuilt-binary');
+				expect(await compileFirmware(board, undefined, true)).toContain('CONFIG_MCU="same51j19a"');
+			} finally {
+				await rm(boardDir, { recursive: true, force: true });
+				await rm(path.join(dataDir, binaryName), { force: true });
 			}
 		});
 	});

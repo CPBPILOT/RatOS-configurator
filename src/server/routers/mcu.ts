@@ -81,6 +81,26 @@ export const updateDetectionStatus = async (boards: BoardWithDetectionStatus[], 
 	});
 };
 
+/**
+ * Boards with `prebuiltFirmware` ship a CI-built binary at `<board>/firmware/<firmwareBinaryName>`
+ * (only present in deployments). Instead of compiling, the binary is copied to where compiled
+ * firmware normally goes, so the rest of the flashing flow is unchanged.
+ */
+const copyPrebuiltFirmware = async (board: Board, skipCompile?: boolean) => {
+	const environment = serverSchema.parse(process.env);
+	if (skipCompile) {
+		return readFileSync(path.join(board.path, 'firmware.config')).toString();
+	}
+	const prebuilt = path.join(board.path, 'firmware', board.firmwareBinaryName);
+	if (!existsSync(prebuilt)) {
+		throw new Error(`Prebuilt firmware not found at ${prebuilt}. It is built by CI and only included in deployments.`);
+	}
+	const firmwareDest = path.join(environment.RATOS_DATA_DIR, board.firmwareBinaryName);
+	existsSync(firmwareDest) && (await unlink(firmwareDest));
+	await copyFile(prebuilt, firmwareDest);
+	return { stdout: `Using prebuilt firmware ${prebuilt}\n`, stderr: '' };
+};
+
 export const compileFirmware = async <T extends boolean>(
 	board: Board,
 	toolhead?: ToolheadHelper<any> | null,
@@ -89,6 +109,11 @@ export const compileFirmware = async <T extends boolean>(
 	let compileResult = null;
 	const environment = serverSchema.parse(process.env);
 	try {
+		if (board.prebuiltFirmware) {
+			return (await copyPrebuiltFirmware(board, skipCompile)) as T extends true
+				? string
+				: Awaited<ReturnType<typeof runSudoScript>>;
+		}
 		const dest = path.join(environment.KLIPPER_DIR, '.config');
 		await copyFile(path.join(board.path, 'firmware.config'), dest);
 		if (!board.isHost) {
@@ -411,9 +436,10 @@ export const mcuRouter = router({
 							current.path.replace(`${process.env.RATOS_CONFIGURATION_PATH}/boards/`, ''),
 							current.flashScript,
 						);
-						flashResult = b.toolhead
-							? await runSudoScript('flash-path.sh', getBoardSerialPath(b.board, b.toolhead))
-							: await runSudoScript('board-script.sh', flashScript);
+						flashResult =
+							b.toolhead && !b.board.prebuiltFirmware
+								? await runSudoScript('flash-path.sh', getBoardSerialPath(b.board, b.toolhead))
+								: await runSudoScript('board-script.sh', flashScript);
 					} catch (e) {
 						const message = e instanceof Error ? e.message : e;
 						throw new TRPCError({
@@ -487,11 +513,13 @@ export const mcuRouter = router({
 					ctx.board.path.replace(`${process.env.RATOS_CONFIGURATION_PATH}/boards/`, ''),
 					ctx.board.flashScript,
 				);
-				flashResult = input.flashPath
-					? await runSudoScript('flash-path.sh', getBoardSerialPath(ctx.board, ctx.toolhead), input.flashPath)
-					: ctx.toolhead
-						? await runSudoScript('flash-path.sh', getBoardSerialPath(ctx.board, ctx.toolhead))
-						: await runSudoScript('board-script.sh', flashScript);
+				flashResult = ctx.board.prebuiltFirmware
+					? await runSudoScript('board-script.sh', flashScript)
+					: input.flashPath
+						? await runSudoScript('flash-path.sh', getBoardSerialPath(ctx.board, ctx.toolhead), input.flashPath)
+						: ctx.toolhead
+							? await runSudoScript('flash-path.sh', getBoardSerialPath(ctx.board, ctx.toolhead))
+							: await runSudoScript('board-script.sh', flashScript);
 			} catch (e) {
 				const message = e instanceof Error ? e.message : e;
 				throw new TRPCError({
@@ -550,7 +578,17 @@ export const mcuRouter = router({
 				});
 			}
 			try {
-				const flashResult = await runSudoScript('dfu-flash.sh', getBoardSerialPath(ctx.board, ctx.toolhead));
+				// Boards with prebuilt firmware use their own flash script (their bootloader isn't STM32 DFU)
+				const flashResult =
+					ctx.board.prebuiltFirmware && ctx.board.flashScript
+						? await runSudoScript(
+								'board-script.sh',
+								path.join(
+									ctx.board.path.replace(`${process.env.RATOS_CONFIGURATION_PATH}/boards/`, ''),
+									ctx.board.flashScript,
+								),
+							)
+						: await runSudoScript('dfu-flash.sh', getBoardSerialPath(ctx.board, ctx.toolhead));
 				return flashResult.stdout;
 			} catch (e) {
 				throw new TRPCError({

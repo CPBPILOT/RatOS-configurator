@@ -346,6 +346,13 @@ export const Board = z
 		flashScript: z.string().optional(),
 		flashInstructions: z.string().optional(),
 		disableAutoFlash: z.boolean().optional(),
+		/**
+		 * Firmware isn't compiled on the printer: CI builds it and ships it in the board
+		 * directory as `firmware/<firmwareBinaryName>` (eg the Bondtech INDX Smart Head, whose
+		 * firmware needs a newer toolchain than RatOS images have). Every flash method then
+		 * uses the board's own flashScript.
+		 */
+		prebuiltFirmware: z.boolean().optional(),
 		documentationLink: z.string().optional(),
 		hasQuirksFiles: z.boolean().optional(),
 		driverCount: z.number(),
