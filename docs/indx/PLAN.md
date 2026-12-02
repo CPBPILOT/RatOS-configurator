@@ -152,7 +152,11 @@ Sizes are relative (S, M, L).
    - `G28`, Z tilt, a 900-point bed mesh with profile save/load, and a full `START_PRINT` → print → `END_PRINT` cycle all pass.
    - This needed three RatOS fixes: `set_position` homing-axes format (`ratos_homing.py`) and the `motor_off` event signature (`named_offsets.py`, hybrid kinematics).
    - Not covered yet: Beacon modules, nozzle priming (probe values are meaningless in batch mode), input shaper/resonance tools, IDEX/VAOC, hybrid kinematics.
-5. `klipper-fork-migration.sh` and `moonraker.conf`: point at `CPBPILOT/klipper@indx/v2.1.x` and the new pin, and reinstall Python requirements (with `pillow==11.2.1` on 32-bit Pis). For a fresh image this is simple; the switch path for existing printers (old `v2.1.x-deployment` branch, plain mainline Klipper) is needed in Phase 8.
+5. ✅ **Pointing RatOS at the forks:**
+   - `moonraker.conf` tracks `CPBPILOT/RatOS-configurator@indx/v2.1.x-deployment` and pins Klipper to `CPBPILOT/klipper@indx/v2.1.x` (`9248f2a5`).
+   - `klipper-fork-migration.sh` targets that fork and branch. It also migrates *from* RatOS's own fork and stock Kalico, and removes symlinked extensions before the checkout, because Kalico tracks files at paths where RatOS puts symlinks (eg `gcode_shell_command.py`).
+   - New `ensure_klipper_pip_requirements` step in `ratos-update.sh` installs Kalico's Python requirements, with overrides: `numpy==1.26.4` everywhere (RatOS's `pygam` needs numpy < 2, which otherwise causes reinstall churn on every update) and `pillow==11.2.1` on 32-bit Pis.
+   - Tested in the container for 64-bit and 32-bit: no churn, `pip check` clean.
 
 - **Gate:** if RatOS can't be made to run on Kalico, fall back to mainline Klipper (scanner deferred). Currently passing.
 

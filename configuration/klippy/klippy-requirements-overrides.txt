@@ -1,0 +1,9 @@
+# Replacements for Kalico's pinned Python requirements, applied on every platform.
+# Used by ratos-update.sh (ensure_klipper_pip_requirements): each package listed here
+# replaces Kalico's pin (scripts/klippy-requirements.txt in the Klipper tree).
+#
+# numpy: Kalico pins 2.0.2 for Python < 3.10, but RatOS's own requirement pygam==0.9.1
+#   (configuration/klippy/requirements.txt) needs numpy < 2. Without this override every
+#   update would install numpy 2 and then downgrade it again. Kalico's test suite passes
+#   with 1.26.4 (see scripts/indx-dev), and piwheels has 32-bit wheels for it.
+numpy==1.26.4

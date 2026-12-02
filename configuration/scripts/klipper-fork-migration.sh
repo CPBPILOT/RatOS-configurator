@@ -163,12 +163,16 @@ run_git() {
 
 # Migration constants (readonly to prevent accidental modification)
 readonly OFFICIAL_KLIPPER_URL="https://github.com/Klipper3d/klipper.git"
-readonly RATOS_FORK_URL="https://github.com/Rat-OS/klipper.git"
+# RatOS INDX Edition: Kalico (Bondtech's recommended firmware for INDX) with the
+# RatOS Klipper patches carried on top, see docs/indx/PLAN.md.
+readonly RATOS_FORK_URL="https://github.com/CPBPILOT/klipper.git"
 readonly DEPRECATED_FORK_URLS=(
 	"https://github.com/tg73/klipper.git" # tg73 fork sometimes used during development
+	"https://github.com/Rat-OS/klipper.git" # stock RatOS fork (mainline Klipper + RatOS patches)
+	"https://github.com/KalicoCrew/kalico.git" # stock Kalico
 )
 readonly RATOS_FORK_REMOTE="ratos-fork"
-readonly TARGET_BRANCH="ratos/v2.1.x"
+readonly TARGET_BRANCH="indx/v2.1.x"
 readonly MOONRAKER_CONF_PATH="$SCRIPT_DIR/../moonraker.conf"
 
 # extract_target_commit_from_moonraker() - Dynamically extracts klipper pinned_commit from moonraker.conf
@@ -736,6 +740,31 @@ fix_klipper_ownership()
 #       echo "Migration failed with exit code: $exit_code"
 #   fi
 #
+# remove_extension_symlinks() - Removes symlinked klippy extensions before switching trees
+#
+# RatOS (and tools like beacon) install their klippy extensions as untracked symlinks in
+# klippy/extras and klippy/kinematics. The target tree may track files at the same paths
+# (eg Kalico ships klippy/extras/gcode_shell_command.py and klippy/extras/indx/), which
+# makes git refuse the checkout. ratos-update.sh re-creates the symlinks after migrating
+# (install_beacon, verify_registered_extensions, symlink_extensions).
+#
+# RETURN CODES:
+#   0 - Success
+#   1 - A symlink could not be removed
+remove_extension_symlinks()
+{
+    local link
+    for link in "$KLIPPER_DIR"/klippy/extras/* "$KLIPPER_DIR"/klippy/kinematics/*; do
+        [ -L "$link" ] || continue
+        log_info "Removing extension symlink ${link#"$KLIPPER_DIR"/} -> $(readlink "$link")" "remove_symlinks"
+        if ! rm -f "$link"; then
+            log_error "Failed to remove extension symlink $link" "remove_symlinks" "SYMLINK_REMOVE_FAILED"
+            return 1
+        fi
+    done
+    return 0
+}
+
 migrate_klipper_repository()
 {
     log_info "Starting Klipper repository migration to RatOS fork..." "migrate_repository"
@@ -786,6 +815,13 @@ migrate_klipper_repository()
     fi
 
     # Checkout target branch
+    remove_extension_symlinks || code=$?
+    code=${code:-0}
+    if [ "$code" -ne 0 ]; then
+        log_error "Failed to remove extension symlinks (exit code $code)" "migrate_repository" "SYMLINK_CLEANUP_FAILED"
+        return 9
+    fi
+
     checkout_target_branch || code=$?
     code=${code:-0}
     if [ "$code" -ne 0 ]; then
