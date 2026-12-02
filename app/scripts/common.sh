@@ -72,7 +72,9 @@ pnpm_install() {
 ensure_pnpm_installation() {
 	if ! which pnpm &> /dev/null; then
 		report_status "Installing pnpm"
-		npm install -g pnpm
+		# pnpm 9 is plain JavaScript (runs on 32-bit Pi images) and matches the lockfile
+		# and CI. Newer pnpm releases ship native binaries without linux-arm (32-bit) builds.
+		npm install -g pnpm@9
 		# remove old node modules
 		rm -rf "$SRC_DIR/node_modules"
 		pnpm_install
