@@ -123,11 +123,13 @@ There are no published V-Core INDX parts, and the FFG adapter, dock mounting, Y 
 
 Feature work goes on `indx/feat/<topic>` branches and is merged by pull request.
 
-**Versioning:** `<upstream version>-indx.<n>`
+**Versioning (decided 2026-12-02):** `<upstream version>.<INDX build>`, named **"RatOS 2.1.3.1 INDX Edition"**.
 
-- First release: **`v2.1.3-indx.1`**. Tags are `source/v2.1.3-indx.1` on the source branch and `v2.1.3-indx.1` on the deployment branch.
-- Image `src/version`: `2.1.3-indx.1`. `DIST_NAME` stays `RatOS`.
-- Fixes ship as `-indx.2`…; after rebasing onto upstream 2.1.4 the next release is `v2.1.4-indx.1`.
+- First release: **`2.1.3.1`**, with pre-releases `2.1.3.1-alpha.1`, `-beta.1`, `-rc.1`. Fixes ship as `2.1.3.2`, …; after rebasing onto upstream 2.1.4 the next release is `2.1.4.1`.
+- Tags: `source/v2.1.3.1` on the source branch and `v2.1.3.1` on the deployment branch (the one printers track).
+- Image `src/version`: `2.1.3.1`; image files are named `…-RatOS-INDX-2.1.3.1-raspberry-rpi32.img.xz`. `DIST_NAME` stays `RatOS`, because RatOS's scripts depend on it.
+- Why four numbers: Moonraker's update manager parses tags with any number of numeric parts plus `alpha|beta|rc` suffixes, so Mainsail shows these versions correctly and orders them. A word suffix like `-indx.1` is *not* parsed, and Mainsail would show only a commit hash. The configurator doesn't parse RatOS's own version (its post-processor version is a constant), and the upstream `package.json` version stays untouched (npm needs a three-part version there).
+- Branches stay `indx/v2.1.x`, which matches the 2.1.x base.
 
 **Kalico updates ("stay current"):** printers never auto-track Kalico `main`. Every few weeks we rebase `indx/v2.1.x` onto a newer Kalico commit, run the offline tests, then bump `pinned_commit` and release. That way you get new Kalico features without untested firmware landing on the printer.
 
@@ -164,12 +166,12 @@ Sizes are relative (S, M, L).
   - point the configurator at our deployment branch and Klipper at `CPBPILOT/klipper@indx/v2.1.x` (Kalico);
   - fix the setup script path (the recipe runs `scripts/setup.sh`, but deployment branches only have `app/scripts/setup.sh`; upstream's own `v2.1.0` tag has the same problem);
   - pin `pillow==11.2.1` for the 32-bit build;
-  - set the version to `2.1.3-indx.0`;
+  - set the version to `2.1.3.1-alpha.1`;
   - update CI (retired `upload-artifact`/`cache` versions, branch triggers);
   - build `raspberry/rpi32` on GitHub Actions.
-- **You:** flash the alpha image onto the new SD card, boot it, and run the wizard to generate a fresh config.
-  - If the INDX head is already installed, go straight to Phase 3 hardware bring-up.
-  - If not, it can run with the current toolhead, but that needs the RatOS Beacon modules validated on Kalico first.
+- **The printer is being rebuilt** (gantry disassembled for the FFG + INDX work as of 2026-12-02), so there's no test stage on the old toolhead. The alpha's first boot will be on the rebuilt machine, so it should already include the INDX essentials from Phases 3–4 (head flashing and a working INDX config, even if set up by hand). The full wizard steps and the calibration page follow as updates.
+- **You:** once the printer is back together, flash the alpha image onto the new SD card, boot it, and run the wizard to generate a fresh config.
+- The RatOS Beacon modules on Kalico move to Phase 9 (only needed for sharing).
 
 ### Phase 3: INDX head flashing (M)
 
@@ -249,9 +251,10 @@ OrcaSlicer/PrusaSlicer start and tool-change G-code (`START_PRINT INITIAL_TOOL=�
 
 1. ~~Printer config, board MCU, Pi model and bitness~~: resolved 2026-12-02 (see §1).
 2. ~~SD-card backup~~: replaced by the new-SD-card plan (§1).
-3. **Is the INDX head already installed?** This decides whether the alpha image is first tested on the current toolhead (needs the Beacon modules on Kalico) or straight on INDX.
-4. Dock geometry once the docks are mounted (measured later by the calibration page).
-5. Before anything is changed on the printer over the network, ask first. Read-only access is fine.
+3. ~~Is the INDX head already installed?~~ The printer is disassembled; the first test is on the rebuilt machine with INDX (§5, Phase 2).
+4. When will the printer be back together, and is the INDX head and dock going on in this rebuild? This sets the deadline for the alpha image.
+5. Dock geometry once the docks are mounted (measured later by the calibration page).
+6. Before anything is changed on the printer over the network, ask first. Read-only access is fine.
 
 ## Appendix: local workspace (`~/Projects`)
 
