@@ -24,6 +24,20 @@ scripts/indx-dev/run.sh bash           # interactive shell
 
 The image builds itself on first use (`localhost/ratos-indx-dev:bullseye`). The venv lives on the podman volume `ratos-indx-venv`; delete the volume to start fresh (`podman volume rm ratos-indx-venv`).
 
+## Smoke test: RatOS on Kalico, no hardware
+
+```bash
+scripts/indx-dev/smoke-test.sh            # G28, Z tilt + 900-point mesh, START_PRINT → print → END_PRINT
+```
+
+This runs `fixtures/v-core-3-500-octopus` (a configurator-generated V-Core 3 500 / Octopus config using a generic probe) through Kalico in batch mode with RatOS's klippy extensions installed, as on a printer. Logs go to `../.indx-batch-logs/`. To run your own config or G-code:
+
+```bash
+scripts/indx-dev/batch-ratos.sh <config-dir> <file.gcode> [-d indxmcu=/work/klipper/dict/bondtech_indx.dict]
+```
+
+Batch mode has some limits. Heaters read 0 °C (temperature waits are skipped, so the fixture sets `min_extrude_temp: 0`), and probes "trigger" wherever a probing move starts, so probe *values* are meaningless (nozzle priming is disabled in the fixture). Call `ENSURE_CRITICAL_RATOS_INIT` first in test G-code, because batch mode runs G-code before RatOS's start-up timer fires.
+
 ## INDX head firmware
 
 ```bash
