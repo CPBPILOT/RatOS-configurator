@@ -127,7 +127,17 @@ jobs:
       - name: Run test suite
         working-directory: ratos-configurator/src
         if: success() || failure() # run this step even if previous step failed
-        run: pnpm run test:ci --outputFile=./report.xml
+        run: |
+          set -o pipefail
+          pnpm run test:ci --outputFile=./report.xml 2>&1 | tee test-output.log || {
+            status=$?
+            # RatOS INDX Edition: surface failures as annotations, which (unlike logs)
+            # can be read without logging in to GitHub.
+            sed -r 's/\x1B\[[0-9;]*[mK]//g' test-output.log \
+              | grep -E '^ *(FAIL|×|✗)|Serialized Error|Unhandled|Errors +[0-9]|This error originated|latest test that might|AssertionError' \
+              | head -20 | sed 's/^/::error::/' || true
+            exit $status
+          }
 
       - name: Upload reports
         uses: actions/upload-artifact@v4 # upload test results
