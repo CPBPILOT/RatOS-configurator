@@ -238,7 +238,7 @@ OrcaSlicer/PrusaSlicer start and tool-change G-code (`START_PRINT INITIAL_TOOL=�
 
 ### Phase 9: Maintenance (ongoing)
 
-- Periodic Kalico rebases (see §4).
+- Periodic Kalico rebases (see §4). After each one, push Kalico's new release tags to `CPBPILOT/klipper` (`git fetch --tags kalico`, then `git push origin <new tags>`), so the host and the INDX firmware report Kalico versions (eg `v2026.12.00-5-g9248f2a5`) instead of an old mainline tag.
 - Merge upstream RatOS releases.
 - Offer the macro hooks and the V-Core integration to Bondtech.
 - Port hybrid kinematics and the Beacon modules for wider sharing.
