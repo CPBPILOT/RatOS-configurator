@@ -200,7 +200,9 @@ How RatOS flashes boards today: every path (wizard, `ratos flash`, the reflash a
   - The integrated driver needs a new driver entry: TMC2240, SPI, `rref: 24000`, 0.6 A.
 - **Test:** flash the bench head from the wizard (first flash with the jumper), confirm `/dev/RatOS/bondtech-indx-t0` and the MCU connection, then reflash without the jumper.
 
-### Phase 4: INDX Klipper config, RatOS-style (L)
+### Phase 4: INDX Klipper config, RatOS-style (L) — implemented 2026-12-03, hardware test pending
+
+Implemented per the design below (see `configuration/indx/README.md`). Verified in Kalico batch mode against the real Octopus and INDX dictionaries (`scripts/indx-dev/indx-batch-test.sh`): the generated config loads, G28 runs Bondtech's homing through `[ratos_homing]`, and a print runs START_PRINT, T0 → T1 → T0 and END_PRINT. Also added: an I2C variant for LIS2DW boards, TMC2240 `rref`, extruder direction and PID handling for smart heads, the scanner mesh limits, and cold levelling (`preheat_extruder: False`). Not yet possible without hardware: Z tilt and meshing (batch mode can't simulate the load cell's force curve). Bring-up order on the printer: flash, CALIBRATE_LOAD_CELL, INDX_CALIBRATE, dock measurement, then the scanner.
 
 - Vendor and adapt the macros (Risk 3): homing, M104/M109, LOAD_FILAMENT, save_variables, START_PRINT/END_PRINT/PAUSE/RESUME, `T0`…`Tn` generated from the tool count.
 - The printer.cfg templates (eg `templates/printers/v-core-3.ts`) write default `control: pid` values into `[extruder]`. INDX's induction heater must use `control: watermark`, so the templates need to branch on the hotend type.
@@ -212,6 +214,22 @@ How RatOS flashes boards today: every path (wizard, `ratos flash`, the reflash a
   - LIS2DW input shaper, `[angle indx]`, LEDs, part fan.
 - Geometry: docks front or rear, Y travel to the docks, endstops, mesh bounds, all from wizard input.
 - **Test:** the wiki's bring-up checks, then the docks and a first tool change from the console.
+
+**Design (2026-12-03), from reading Bondtech's macros and RatOS's generator:**
+
+- **Macro collisions are few.** Of Bondtech's 99 macros, only `M104`, `M109` and `LOAD_FILAMENT` exist in RatOS.
+  - `M104`/`M109`: Bondtech's versions use `rename_existing`. Loaded after RatOS's, they chain: Bondtech's per-tool rules, then RatOS's offsets and Beacon handling, then Klipper. No edits needed.
+  - `LOAD_FILAMENT`: Bondtech's (`TOOL=`, `TYPE=`) replaces RatOS's. RatOS's is mainly called by filament-sensor auto-load, which INDX heads don't have. Known limitation.
+- **Homing.** RatOS's `[ratos_homing]` is a `homing_override` (plain `G28 X/Y/Z` inside it homes for real). Bondtech's `[homing_override]` body becomes the `gcode:` of `[ratos_homing]` in `configuration/indx/homing.cfg`, included after `RatOS/homing.cfg`. No second override.
+- **State.** RatOS already generates `[save_variables]`. INDX shares it (Bondtech only needs one to exist).
+- **MCU name.** Bondtech's macros never name the MCU (they use `printer.indx`), so RatOS's `toolboard_t0` works: `[indx] mcu: toolboard_t0`.
+- **Files.** `configuration/indx/`: Bondtech's `indx-tc-macros.cfg` and `indx-cal.cfg` vendored unchanged (GPLv3, attributed, with a sync note); `homing.cfg` (adapted as above); `hardware.cfg` (`[indx]`, `[angle indx]`, `[neopixel indx]`, `[lis2dw]` over I2C, `[probe_eddy_current scanner]`).
+- **Generator** (`config-generation/toolhead.ts`), when `toolboard.smartHead == 'bondtech-indx'`:
+  - render the hotend file as written: no heater-pin, thermistor or pull-up rewrites, no PID block;
+  - skip the hotend fan (owned by `[indx]`) and the ADXL345;
+  - add the INDX includes, plus `TOOL_POSITIONS` and `T0`…`Tn` from the wizard's tool count, dock side and placeholder dock positions (`docks_calibrated: False` until measured, as Bondtech intends).
+- **Hardware files** selectable in the wizard: `hotends/bondtech-indx.cfg`, `extruders/bondtech-indx-dx.cfg`, `z-probe/bondtech-indx-load-cell.cfg`.
+- **START_PRINT:** first pass relies on RatOS's existing flow plus INDX's homing and `T<n>` macros. Mesh with the scanner (`PROBE=scanner METHOD=rapid_scan`) through RatOS's bed-mesh hook. Revisit after the first print.
 
 ### Phase 5: Wizard UI (L)
 

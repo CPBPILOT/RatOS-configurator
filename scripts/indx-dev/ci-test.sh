@@ -30,7 +30,9 @@ LOG_FILE=/work/.ci-deps/ratos-configurator.log
 RATOS_DATA_DIR=/work/.ci-deps/ratos-data
 EOF
 
+# INDX_DUMP_DIR (a /work/... path): indx-config.test.ts writes the generated config there
 exec podman run --rm -v "$WORK_DIR:/work" -v ratos-indx-pnpm-store:/pnpm-store \
+	${INDX_DUMP_DIR:+-e INDX_DUMP_DIR="$INDX_DUMP_DIR"} \
 	-w "/work/$REPO_NAME/src" docker.io/library/node:20-bookworm bash -c '
 	set -e
 	corepack enable >/dev/null 2>&1

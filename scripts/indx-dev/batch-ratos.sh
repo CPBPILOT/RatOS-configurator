@@ -60,6 +60,25 @@ link_ext() { # <source-dir-rel-to-WORK_DIR> <dest-dir>
 link_ext "$REPO_NAME/configuration/klippy" "$TREE/klippy/extras"
 link_ext "$REPO_NAME/configuration/klippy/kinematics" "$TREE/klippy/kinematics"
 
+# Batch mode writes G-code responses (errors, M118, RESPOND) back to the input file, so they are
+# lost. This test-only extension copies them into klippy.log as "gcode response: ...".
+cat > "$TREE/klippy/extras/batch_log_responses.py" <<'PYEOF'
+# Test harness only (scripts/indx-dev/batch-ratos.sh): log G-code responses in batch mode.
+import logging
+
+
+class BatchLogResponses:
+    def __init__(self, config):
+        gcode = config.get_printer().lookup_object("gcode")
+        gcode.register_output_handler(
+            lambda msg: logging.info("gcode response: %s", msg.strip())
+        )
+
+
+def load_config(config):
+    return BatchLogResponses(config)
+PYEOF
+
 # 3. Scratch printer_data with the RatOS symlink
 rm -rf "$OUT"
 mkdir -p "$OUT/printer_data/config" "$OUT/printer_data/logs" "$OUT/printer_data/gcodes"
@@ -68,6 +87,7 @@ ln -sfn "../../../$REPO_NAME/configuration" "$OUT/printer_data/config/RatOS"
 grep -rl '/home/pi/printer_data' "$OUT/printer_data/config" --include='*.cfg' 2>/dev/null |
 	xargs -r sed -i 's#/home/pi/printer_data#/work/.indx-batch/printer_data#g'
 cp "$gcode_src" "$OUT/test.gcode"
+printf '\n[batch_log_responses]\n' >> "$OUT/printer_data/config/printer.cfg"
 
 # 4. Run klippy in the dev container
 dicts="-d /work/klipper/dict/stm32f446.dict -d rpi=/work/klipper/dict/linuxprocess.dict"

@@ -429,6 +429,17 @@
 						}
 					}
 				},
+				"i2c": {
+					"description": "I2C on the board's own MCU (eg the Bondtech INDX PCB), instead of SPI",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"bus": {
+							"description": "The I2C bus to use",
+							"type": "string"
+						}
+					}
+				},
 				"cs_pin": {
 					"description": "The chip select pin",
 					"type": "string"
