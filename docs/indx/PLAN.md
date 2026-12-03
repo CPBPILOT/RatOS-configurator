@@ -231,7 +231,10 @@ Implemented per the design below (see `configuration/indx/README.md`). Verified 
 - **Hardware files** selectable in the wizard: `hotends/bondtech-indx.cfg`, `extruders/bondtech-indx-dx.cfg`, `z-probe/bondtech-indx-load-cell.cfg`.
 - **START_PRINT:** first pass relies on RatOS's existing flow plus INDX's homing and `T<n>` macros. Mesh with the scanner (`PROBE=scanner METHOD=rapid_scan`) through RatOS's bed-mesh hook. Revisit after the first print.
 
-### Phase 5: Wizard UI (L)
+### Phase 5: Wizard UI (L) — first part implemented 2026-12-03, not yet tried in a browser
+
+Done: picking the Bondtech INDX as the toolboard selects the smart head's hardware (`src/data/indx.ts`: hotend, `indx` sensor, DX extruder with 32 microsteps, load cell probe, INDX PCB fan port, on-board LIS2DW, default INDX settings). The toolhead step greys out the built-in parts, hides the hotend fan, and adds an "INDX tools & docks" section: tool count, dock side, scanner, part cooling (radial / CPAP, which also picks the fan header). Validation: INDX-only parts need the INDX toolboard. Still to do from the list below: `clearance_y`, non-printing tools, seat-check thresholds, and the printable-area calculation. The toolboard flash flow is covered by Phase 3's board definition.
+
 
 - **Hardware Selection:** "Toolhead type: Conventional / Bondtech INDX". INDX locks the hotend, extruder, probe and toolboard.
 - **Toolboard Preparation:** an INDX flash flow (bootloader detection, jumper instructions, flash, detect `usb-Bondtech_INDX_*`).

@@ -12,6 +12,7 @@ import { defaultXEndstop } from '@/data/endstops';
 import { hotendFanOptions, partFanOptions } from '@/data/fans';
 import { trpcClient } from '@/helpers/trpc';
 import { FilamentSensorSchemas } from '@/zods/hardware';
+import { applyIndxDefaults, INDX_HARDWARE, isIndxToolboard } from '@/data/indx';
 
 export const useToolhead = (toolOrAxis: ToolOrAxis | PrinterAxis | undefined) => {
 	const toolheadConfigs = useRecoilValue(PrinterToolheadsState);
@@ -70,6 +71,19 @@ export const useToolheadConfiguration = <T extends boolean = true>(
 					throw new Error(`Toolhead ${helper.getToolCommand()} not found`);
 				}
 				const current = new ToolheadHelper(currentConfig);
+				// Bondtech INDX: the smart head's hardware is fixed, select it when the INDX becomes the toolboard
+				let indxApplied = false;
+				if (isIndxToolboard(th.toolboard) && !isIndxToolboard(current.getToolboard())) {
+					const [hotends, extruders, probes] = await Promise.all([
+						trpcClient.printer.hotends.query(),
+						trpcClient.printer.extruders.query(),
+						trpcClient.printer.probes.query(),
+					]);
+					th = applyIndxDefaults(th, { hotends, extruders, probes });
+					indxApplied = true;
+				} else if (!isIndxToolboard(th.toolboard) && isIndxToolboard(current.getToolboard())) {
+					th = { ...th, indx: undefined };
+				}
 				if (th.extruder.id != current.getExtruder().id) {
 					if (th.extruder.stepper != null) {
 						const stepper = deserializeStepper(th.extruder.stepper);
@@ -81,12 +95,15 @@ export const useToolheadConfiguration = <T extends boolean = true>(
 											...rail,
 											stepper: stepper.id,
 											current: th.extruder.current ?? stepper.maxPeakCurrent * 0.71,
+											...(th.extruder.id === INDX_HARDWARE.extruder
+												? { microstepping: INDX_HARDWARE.extruderMicrostepping }
+												: {}),
 										};
 							});
 						}
 					}
 				}
-				if (th.toolboard?.id !== current.getToolboard()?.id) {
+				if (th.toolboard?.id !== current.getToolboard()?.id && !indxApplied) {
 					// Reset toolboard dependent options
 					if (th.toolboard == null && th.xEndstop.id === 'endstop-toolboard') {
 						th.xEndstop = defaultXEndstop;

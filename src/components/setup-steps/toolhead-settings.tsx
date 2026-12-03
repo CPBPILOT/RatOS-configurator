@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToolheadConfiguration } from '@/hooks/useToolheadConfiguration';
 import { stringToTitleObject } from '@/utils/serialization';
-import { ToolOrAxis, ToolheadConfiguration } from '@/zods/toolhead';
+import { IndxSettings, PartialToolheadConfiguration, ToolOrAxis, ToolheadConfiguration } from '@/zods/toolhead';
 import { Dropdown, DropdownWithPrinterQuery } from '@/components/forms/dropdown';
 import { Spinner } from '@/components/common/spinner';
 import { twMerge } from 'tailwind-merge';
@@ -11,9 +11,16 @@ import { Nozzle } from '@/zods/hardware';
 import { TextInput } from '@/components/forms/text-input';
 import { z } from 'zod';
 import { Strong } from '@/components/ui/typography';
-import { fanHelp } from '@/data/fans';
+import { fanHelp, partFanOptions } from '@/data/fans';
 import { Card } from '@/components/common/card';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+	indxDockSideOptions,
+	indxPartCoolingOptions,
+	indxRadialPartFanId,
+	indxScannerOptions,
+	isIndxToolboard,
+} from '@/data/indx';
 
 interface ToolheadSettingsProps {
 	toolOrAxis: ToolOrAxis;
@@ -25,9 +32,9 @@ export const ToolheadSettings: React.FC<ToolheadSettingsProps> = (props) => {
 	const { toolhead, setToolhead } = useToolheadConfiguration(props.toolOrAxis);
 	const [errors, setErrors] = useState<ToolheadSettingsErrors | null>(null);
 
-	const setToolheadField = useCallback(
-		<F extends keyof ToolheadConfiguration<any>, V extends ToolheadConfiguration<any>[F]>(field: F, value: V): void => {
-			const updated = toolhead.getChangeSet({ [field]: value });
+	const setToolheadFields = useCallback(
+		(changes: NonNullable<PartialToolheadConfiguration>): void => {
+			const updated = toolhead.getChangeSet(changes);
 			if (updated?.success && updated.data && Object.keys(updated.data).length > 0) {
 				const ret = setToolhead({ ...toolhead.getConfig(), ...updated.data });
 				ret.then((res) => {
@@ -44,6 +51,32 @@ export const ToolheadSettings: React.FC<ToolheadSettingsProps> = (props) => {
 			}
 		},
 		[toolhead, setToolhead],
+	);
+	const setToolheadField = useCallback(
+		<F extends keyof ToolheadConfiguration<any>, V extends ToolheadConfiguration<any>[F]>(field: F, value: V): void =>
+			setToolheadFields({ [field]: value }),
+		[setToolheadFields],
+	);
+	const isIndx = isIndxToolboard(toolhead?.getToolboard());
+	const indx = isIndx ? toolhead.getIndxSettings() : null;
+	const setIndx = useCallback(
+		(changes: Partial<IndxSettings>) => {
+			const updated = IndxSettings.parse({ ...toolhead.getIndxSettings(), ...changes });
+			const fields: NonNullable<PartialToolheadConfiguration> = { indx: updated };
+			if (changes.partCooling != null && changes.partCooling !== toolhead.getIndxSettings().partCooling) {
+				// Radial blowers are on the INDX PCB fan port, a CPAP blower on a control board header
+				const options = partFanOptions(null, toolhead.getConfig());
+				const fan =
+					changes.partCooling === 'radial'
+						? options.find((f) => f.id === indxRadialPartFanId)
+						: options.find((f) => !f.id.endsWith('-toolboard'));
+				if (fan != null) {
+					fields.partFan = fan;
+				}
+			}
+			setToolheadFields(fields);
+		},
+		[toolhead, setToolheadFields],
 	);
 
 	if (toolhead == null) {
@@ -68,12 +101,15 @@ export const ToolheadSettings: React.FC<ToolheadSettingsProps> = (props) => {
 				<CardTitle>Toolhead {toolhead.getToolCommand()} Hardware</CardTitle>
 				<CardDescription>
 					Configure the hardware installed on {toolhead.getDescription().toLocaleLowerCase()}
+					{isIndx &&
+						'. The Bondtech INDX Smart Head has its hotend, temperature sensor, extruder, load cell probe and heatsink fan built in.'}
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="grid grid-cols-1 gap-4 border-b border-border @xs:grid-cols-2">
 				<div className="cols w-full">
 					<DropdownWithPrinterQuery
 						query="hotends"
+						disabled={isIndx}
 						value={toolhead.getHotend()}
 						error={errors?.fieldErrors.hotend?.join('\n')}
 						label="Hotend"
@@ -84,6 +120,7 @@ export const ToolheadSettings: React.FC<ToolheadSettingsProps> = (props) => {
 					<DropdownWithPrinterQuery
 						label="Hotend Thermistor"
 						query="thermistors"
+						disabled={isIndx}
 						error={errors?.fieldErrors.thermistor?.join('\n')}
 						onSelect={(thermistor) => setToolheadField('thermistor', thermistor.id)}
 						value={stringToTitleObject(toolhead.getThermistor())}
@@ -126,6 +163,7 @@ export const ToolheadSettings: React.FC<ToolheadSettingsProps> = (props) => {
 					<DropdownWithPrinterQuery
 						label="Extruder"
 						query="extruders"
+						disabled={isIndx}
 						error={errors?.fieldErrors.extruder?.join('\n')}
 						onSelect={(value) => setToolheadField('extruder', value)}
 						value={toolhead.getExtruder()}
@@ -135,6 +173,7 @@ export const ToolheadSettings: React.FC<ToolheadSettingsProps> = (props) => {
 					<DropdownWithPrinterQuery
 						label="Probe"
 						query="probes"
+						disabled={isIndx}
 						canClear={toolhead.getTool() === 1}
 						error={errors?.fieldErrors.probe?.join('\n')}
 						onSelect={(value) => setToolheadField('probe', value ?? undefined)}
@@ -181,20 +220,81 @@ export const ToolheadSettings: React.FC<ToolheadSettingsProps> = (props) => {
 					/>
 				</div>
 			</CardContent>
-			<CardContent className="grid grid-cols-1 gap-4 border-b border-border @sm:grid-cols-2">
+			{indx != null && (
+				<>
+					<CardContent className="border-b border-border">
+						<CardTitle className="text-base font-medium">INDX tools & docks</CardTitle>
+						<CardDescription className="text-sm text-zinc-500 dark:text-zinc-400">
+							The dock positions are measured on the printer after the first boot. Until then RatOS writes placeholder
+							positions to printer.cfg and INDX refuses to move into the docks.
+						</CardDescription>
+					</CardContent>
+					<CardContent className="grid grid-cols-1 gap-4 border-b border-border @sm:grid-cols-2">
+						<div>
+							<TextInput
+								type="number"
+								label="Number of tools"
+								error={errors?.fieldErrors.indx?.join('\n')}
+								defaultValue={indx.toolCount}
+								onBlur={(e) => {
+									const toolCount = parseInt(e.target.value, 10);
+									if (Number.isInteger(toolCount) && toolCount >= 1 && toolCount <= 20) {
+										setIndx({ toolCount });
+									}
+								}}
+								inputMode="numeric"
+								step={1}
+								min={1}
+								max={20}
+							/>
+						</div>
+						<div>
+							<Dropdown
+								label="Dock side"
+								options={indxDockSideOptions}
+								value={indxDockSideOptions.find((o) => o.id === indx.dockSide)}
+								onSelect={(o) => setIndx({ dockSide: o.id })}
+							/>
+						</div>
+						<div>
+							<Dropdown
+								label="Bed scanner"
+								options={indxScannerOptions}
+								value={indxScannerOptions.find((o) => o.id === (indx.hasScanner ? 'yes' : 'no'))}
+								onSelect={(o) => setIndx({ hasScanner: o.id === 'yes' })}
+							/>
+						</div>
+						<div>
+							<Dropdown
+								label="Part cooling"
+								options={indxPartCoolingOptions}
+								error={errors?.formErrors.join('\n') || undefined}
+								value={indxPartCoolingOptions.find((o) => o.id === indx.partCooling)}
+								onSelect={(o) => setIndx({ partCooling: o.id })}
+							/>
+						</div>
+					</CardContent>
+				</>
+			)}
+			<CardContent
+				className={twMerge(
+					'grid grid-cols-1 gap-4 border-b border-border @sm:grid-cols-2',
+					indx?.partCooling === 'radial' && 'hidden',
+				)}
+			>
 				<div>
 					<DropdownWithPrinterQuery
 						vars={{ toolOrAxis: toolhead.getTool(), config: {} }}
 						serializedPrinterConfiguration="config"
 						error={errors?.fieldErrors.partFan?.join('\n')}
-						label="Part cooling fan"
+						label={isIndx ? 'CPAP blower header' : 'Part cooling fan'}
 						query="partFanOptions"
 						help={fanHelp}
 						onSelect={(value) => setToolheadField('partFan', value)}
 						value={toolhead.getPartFan()}
 					/>
 				</div>
-				<div>
+				<div className={twMerge(isIndx && 'hidden')}>
 					<DropdownWithPrinterQuery
 						vars={{ toolOrAxis: toolhead.getTool(), config: {} }}
 						serializedPrinterConfiguration="config"
