@@ -41,6 +41,7 @@ import {
 	renderIndxIncludes,
 	renderIndxMeshSection,
 	renderIndxToolPositions,
+	renderIndxPartCoolingOverrides,
 } from '@/server/helpers/config-generation/indx';
 
 type WritableFiles = { fileName: string; content: string; overwrite: boolean; order?: number }[];
@@ -1324,13 +1325,19 @@ export const constructKlipperConfigHelpers = async (
 		hasIndx() {
 			return utils.getToolheads().some((th) => th.getToolboard()?.smartHead === 'bondtech-indx');
 		},
-		/** Bondtech INDX TOOL_POSITIONS for printer.cfg (empty without an INDX). */
-		renderIndxToolPositions() {
+		/** Bondtech INDX sections for printer.cfg: TOOL_POSITIONS and part cooling overrides (empty without an INDX). */
+		renderIndxPrinterSections() {
 			const indx = utils.getToolheads().find((th) => th.getToolboard()?.smartHead === 'bondtech-indx');
 			if (indx == null) {
 				return '';
 			}
-			return renderIndxToolPositions(indx.getIndxSettings(), { x: config.size.x, y: config.size.y });
+			const settings = indx.getIndxSettings();
+			return [
+				renderIndxToolPositions(settings, { x: config.size.x, y: config.size.y }),
+				renderIndxPartCoolingOverrides(settings),
+			]
+				.filter((s) => s !== '')
+				.join('\n\n');
 		},
 		uncommentIf(condition: boolean | undefined | null) {
 			return condition === true ? '' : '#';

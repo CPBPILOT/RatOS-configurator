@@ -184,7 +184,7 @@ pid_Kd: 114
 
 ${helper.renderProbePinSection()}
 
-${helper.renderIndxToolPositions()}
+${helper.renderIndxPrinterSections()}
 
 ${helper.renderReminders()}
 `;

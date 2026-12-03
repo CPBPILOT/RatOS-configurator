@@ -145,3 +145,39 @@ export const renderIndxToolPositions = (settings: IndxSettings, size: { x: numbe
 		lines.join('\n').trim(),
 	].join('\n');
 };
+
+/** The part cooling fan's tachometer on the INDX PCB (Bondtech's part_cooling_tacho, next to the fan on PA1). */
+export const INDX_PART_FAN_TACH_PIN = 'PA0';
+
+/**
+ * Extra [fan] lines for the INDX part cooling (RatOS.cfg). Radial blowers are on the INDX PCB's
+ * fan port, which has a tachometer. A CPAP blower is on the control board; see
+ * renderIndxPartCoolingOverrides for its printer.cfg settings.
+ */
+export const renderIndxPartFanLines = (settings: IndxSettings, toolboardPinPrefix: string): string[] =>
+	settings.partCooling === 'radial'
+		? [
+				'# Bondtech INDX: dual 40x10 radial blowers on the INDX PCB fan port',
+				`tachometer_pin: ${toolboardPinPrefix}${INDX_PART_FAN_TACH_PIN}`,
+			]
+		: ['# Bondtech INDX: remote CPAP blower. Set its min_power in printer.cfg (never off_below).'];
+
+/**
+ * printer.cfg [fan] overrides for a CPAP blower (empty for radial blowers). The INDX heater's
+ * safety model learns how much the fan cools the nozzle (INDX_FAN_CALIBRATE), and Bondtech's
+ * calibration notes say a blower must use min_power, not off_below, for that fit to work.
+ */
+export const renderIndxPartCoolingOverrides = (settings: IndxSettings): string => {
+	if (settings.partCooling !== 'cpap') {
+		return '';
+	}
+	return [
+		'[fan]',
+		'# Bondtech INDX with CPAP part cooling. The INDX safety model learns how much the blower cools the',
+		'# nozzle, so the blower must respond across the whole commanded range: use min_power, never off_below.',
+		'# Set min_power to the lowest power your blower actually turns at. Then calibrate with the hose attached:',
+		'# INDX_CALIBRATE with the fan off, then INDX_FAN_CALIBRATE BREAKS=50 MIN_SPEED=0.01 HOLD_TIME=20 with the',
+		'# nozzle at print height over a clean plate, then SAVE_CONFIG. Re-run both if you change the duct or hose.',
+		'#min_power: 0.14',
+	].join('\n');
+};

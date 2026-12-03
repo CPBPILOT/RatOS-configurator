@@ -236,6 +236,7 @@ Implemented per the design below (see `configuration/indx/README.md`). Verified 
 - **Hardware Selection:** "Toolhead type: Conventional / Bondtech INDX". INDX locks the hotend, extruder, probe and toolboard.
 - **Toolboard Preparation:** an INDX flash flow (bootloader detection, jumper instructions, flash, detect `usb-Bondtech_INDX_*`).
 - **New "INDX tools & docks" step:** tool count (1–N), dock side (front/rear → `dock_dir`), `clearance_y`, non-printing tools, scanner yes/no, advanced seat-check thresholds.
+- **Part cooling:** "Dual 40×10 radial blowers" or "CPAP" (`indx.partCooling`). Radial auto-selects the INDX PCB fan port (`2pin-toolboard`, PA1, tachometer PA0). CPAP offers only control-board fan headers. *Backend done 2026-12-03:* schema, validation (radial must be on the INDX PCB, CPAP must be on the control board), the tachometer for radial, and a printer.cfg `[fan]` override for CPAP that steers to `min_power` (never `off_below`) and lists Bondtech's `INDX_FAN_CALIBRATE` steps. Phase 6's calibration page must run `INDX_FAN_CALIBRATE` for either type.
 - **Printable area:** compute the area every tool can reach, from the dock clearance (Bondtech says it costs up to 28.5 mm of Y) and the calibrated per-tool XY offsets. Generate the axis limits and mesh bounds from it, and show the bed size to enter in the slicer. Recompute after offset calibration (Phase 6).
 - Zod schemas, config generation, tests.
 

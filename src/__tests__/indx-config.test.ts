@@ -4,7 +4,13 @@
 import { describe, expect, test } from 'vitest';
 import path from 'path';
 import { mkdir, writeFile } from 'fs/promises';
-import { getFilesToWrite, loadSerializedConfig } from '@/server/routers/printer';
+import {
+	deserializePrinterConfiguration,
+	getFilesToWrite,
+	loadSerializedConfig,
+	readSerializedConfig,
+} from '@/server/routers/printer';
+import { SerializedPrinterConfiguration } from '@/zods/printer-configuration';
 
 const fixture = path.join(__dirname, 'fixtures', 'v-core-3-500-indx.json');
 
@@ -124,5 +130,47 @@ describe('Bondtech INDX config generation', async () => {
 		expect(v('t5_dock_y')).toMatch(/^variable_t5_dock_y: -26\b/);
 		expect(v('t6_x')).toBeUndefined();
 		expect(ratos).not.toContain('[gcode_macro TOOL_POSITIONS]');
+	});
+
+	test('drives the radial part cooling blowers from the INDX PCB, with the tachometer', () => {
+		const fan = sections(ratos, 'fan');
+		expect(fan).toHaveLength(1);
+		expect(fan[0]).toEqual(expect.arrayContaining(['pin: toolboard_t0:PA1', 'tachometer_pin: toolboard_t0:PA0']));
+		expect(sections(printer, 'fan')).toHaveLength(0);
+	});
+});
+
+describe('Bondtech INDX part cooling', async () => {
+	const base = await readSerializedConfig(fixture);
+	const withCooling = (
+		partCooling: 'radial' | 'cpap',
+		partFan: SerializedPrinterConfiguration['toolheads'][number]['partFan'],
+	): SerializedPrinterConfiguration => {
+		const th = base.toolheads[0];
+		return { ...base, toolheads: [{ ...th, partFan, indx: { ...th.indx!, partCooling } }] };
+	};
+
+	test('puts a CPAP blower on the control board and sets it up for INDX_FAN_CALIBRATE in printer.cfg', async () => {
+		const files = await getFilesToWrite(await deserializePrinterConfiguration(withCooling('cpap', '2pin')));
+		const ratos = files.find((f) => f.fileName === 'RatOS.cfg')?.content ?? '';
+		const printer = files.find((f) => f.fileName === 'printer.cfg')?.content ?? '';
+		const fan = sections(ratos, 'fan').flat();
+		expect(fan).toContain('pin: PA8');
+		expect(fan.some((l) => l.startsWith('tachometer_pin:'))).toBe(false);
+		expect(fan.some((l) => l.startsWith('off_below:'))).toBe(false);
+		const override = sections(printer, 'fan').flat().join('\n');
+		expect(override).toContain('#min_power:');
+		expect(override).toContain('INDX_FAN_CALIBRATE');
+		expect(override).not.toMatch(/^off_below:/m);
+	});
+
+	test('rejects radial blowers that are not on the INDX PCB', async () => {
+		await expect(deserializePrinterConfiguration(withCooling('radial', '2pin'))).rejects.toThrow(/INDX PCB/);
+	});
+
+	test('rejects a CPAP blower on the INDX PCB', async () => {
+		await expect(deserializePrinterConfiguration(withCooling('cpap', '2pin-toolboard'))).rejects.toThrow(
+			/control board/,
+		);
 	});
 });

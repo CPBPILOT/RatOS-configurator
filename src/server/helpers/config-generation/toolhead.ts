@@ -17,7 +17,7 @@ import { PrinterConfiguration } from '@/zods/printer-configuration';
 import type { RenderPinsFn } from '@/server/helpers/klipper-config';
 import { getLogger } from '@/server/helpers/logger';
 import { Board } from '@/zods/boards';
-import { renderIndxToolMacros } from '@/server/helpers/config-generation/indx';
+import { renderIndxPartFanLines, renderIndxToolMacros } from '@/server/helpers/config-generation/indx';
 
 export class ToolheadGenerator<IsToolboard extends boolean> extends ToolheadHelper<IsToolboard> {
 	private toolboardPins: PinMapZodFromBoard<IsToolboard, false> | null;
@@ -533,6 +533,9 @@ export class ToolheadGenerator<IsToolboard extends boolean> extends ToolheadHelp
 				break;
 			default:
 				throw new Error(`Unsupported part cooling fan option "${this.getHotendFan().title}"`);
+		}
+		if (toolboard?.smartHead === 'bondtech-indx') {
+			result.push(...renderIndxPartFanLines(this.getIndxSettings(), this.getPinPrefix()));
 		}
 		if (board?.partCoolingFan?.maxPower != null) {
 			const vc = board.partCoolingFan.maxPower;
