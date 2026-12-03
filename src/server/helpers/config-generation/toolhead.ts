@@ -17,6 +17,7 @@ import { PrinterConfiguration } from '@/zods/printer-configuration';
 import type { RenderPinsFn } from '@/server/helpers/klipper-config';
 import { getLogger } from '@/server/helpers/logger';
 import { Board } from '@/zods/boards';
+import { renderIndxToolMacros } from '@/server/helpers/config-generation/indx';
 
 export class ToolheadGenerator<IsToolboard extends boolean> extends ToolheadHelper<IsToolboard> {
 	private toolboardPins: PinMapZodFromBoard<IsToolboard, false> | null;
@@ -254,12 +255,18 @@ export class ToolheadGenerator<IsToolboard extends boolean> extends ToolheadHelp
 			result.push(`[lis2dw ${this.getToolboardName()}]`);
 			const axesMap = toolboard.LIS2DW.axesMap ?? 'x, z, y # Assumes back-facing vertical toolboard mounting';
 			result.push(`axes_map: ${axesMap}`);
-			result.push(
-				`cs_pin: ${this.isToolboardPinInverted(toolboard.LIS2DW.cs_pin) ? '!' : ''}${this.getPinPrefix()}${toolboard.LIS2DW.cs_pin}`,
-			);
-			if ('hardware' in toolboard.LIS2DW) {
+			if ('i2c' in toolboard.LIS2DW) {
+				result.push(`i2c_mcu: ${this.getToolboardName()}`);
+				result.push(`i2c_bus: ${toolboard.LIS2DW.i2c.bus}`);
+			} else if ('hardware' in toolboard.LIS2DW) {
+				result.push(
+					`cs_pin: ${this.isToolboardPinInverted(toolboard.LIS2DW.cs_pin) ? '!' : ''}${this.getPinPrefix()}${toolboard.LIS2DW.cs_pin}`,
+				);
 				result.push(`spi_bus: ${toolboard.LIS2DW.hardware.bus}`);
 			} else {
+				result.push(
+					`cs_pin: ${this.isToolboardPinInverted(toolboard.LIS2DW.cs_pin) ? '!' : ''}${this.getPinPrefix()}${toolboard.LIS2DW.cs_pin}`,
+				);
 				result.push(
 					`spi_software_mosi_pin: ${this.isToolboardPinInverted(toolboard.LIS2DW.software.mosi) ? '!' : ''}${this.getPinPrefix()}${toolboard.LIS2DW.software.mosi}`,
 				);
@@ -339,6 +346,16 @@ export class ToolheadGenerator<IsToolboard extends boolean> extends ToolheadHelp
 		hotend = stripCommentLines(hotend);
 		hotend = stripIncludes(hotend);
 		hotend = replaceLinesStartingWith(hotend, '[extruder]', `[${this.getExtruderAxis()}]`);
+		if (toolboard?.smartHead != null) {
+			// The smart head's own Klipper module owns the heater and temperature sensor (eg
+			// heater_pin: indx:heater, sensor_type: indx), so no pin, thermistor or pullup rewrites.
+			hotend = replaceLinesStartingWith(hotend, 'nozzle_diameter', `nozzle_diameter: ${this.getNozzle().diameter}`);
+			result.push(
+				`# ${this.getToolCommand()} ${this.getHotend().title} definition (from RatOS/hotends/${this.getHotend().id}.cfg)`,
+			);
+			result.push(hotend.trim());
+			return result.join('\n');
+		}
 		hotend = replaceLinesStartingWith(
 			hotend,
 			'heater_pin',
@@ -532,6 +549,9 @@ export class ToolheadGenerator<IsToolboard extends boolean> extends ToolheadHelp
 		opts?: { hotendFanSpeed?: number },
 	) {
 		const toolboard = this.getToolboard();
+		if (toolboard?.smartHead === 'bondtech-indx') {
+			return '# The Bondtech INDX heatsink fan belongs to the [indx] module ([heater_fan indx_heatsink])';
+		}
 		let result: string[] = [
 			`[heater_fan toolhead_cooling_fan${multipleToolheadHotendFans ? `_${this.getShortToolName()}` : ''}]`,
 			`heater: ${this.getExtruderAxis().toLocaleLowerCase()}`,
@@ -686,6 +706,9 @@ export class ToolheadGenerator<IsToolboard extends boolean> extends ToolheadHelp
 			result.push(
 				`variable_resume_after_insert: False                                          # resumes the print after inserting new filament`,
 			);
+		}
+		if (this.getToolboard()?.smartHead === 'bondtech-indx') {
+			return renderIndxToolMacros(this.getIndxSettings(), result.slice(1));
 		}
 		result.push(
 			`gcode:`,

@@ -24,6 +24,15 @@ const GracefulOptionalAccelerometer = z
 	.union([Accelerometer.optional(), z.literal(null)])
 	.transform((val) => (val === null ? undefined : val));
 
+// Bondtech INDX tool changer settings (toolheads whose toolboard is the INDX smart head).
+// Dock positions are measured on the printer afterwards (TOOL_POSITIONS in printer.cfg).
+export const IndxSettings = z.object({
+	toolCount: z.number().int().min(1).max(20).default(6),
+	dockSide: z.enum(['front', 'rear']).default('front'),
+	hasScanner: z.boolean().default(true),
+});
+export type IndxSettings = z.infer<typeof IndxSettings>;
+
 export const BaseToolheadConfiguration = z
 	.object({
 		hotend: Hotend,
@@ -42,6 +51,7 @@ export const BaseToolheadConfiguration = z
 		axis: z.literal(PrinterAxis.x).or(z.literal(PrinterAxis.dual_carriage)),
 		description: z.string().optional(),
 		toolNumber: z.number().optional(),
+		indx: IndxSettings.optional(),
 	})
 	.strict();
 

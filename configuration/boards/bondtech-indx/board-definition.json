@@ -16,6 +16,12 @@
 		"extruder": "BONDTECH-INDX-TMC2240"
 	},
 	"driverVoltages": [24],
+	"LIS2DW": {
+		"axesMap": "x, y, z",
+		"i2c": {
+			"bus": "sercom3"
+		}
+	},
 	"stepperSPI": {
 		"software": {
 			"sclk": "PA5",

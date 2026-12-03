@@ -68,6 +68,8 @@ export const Driver = z
 			.or(
 				z.object({
 					type: z.enum(['TMC2240']),
+					/** Reference resistor in ohms, when the board doesn't use Klipper's default (12000) */
+					rref: z.number().min(0).optional(),
 				}),
 			),
 	);

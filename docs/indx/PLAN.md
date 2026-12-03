@@ -200,7 +200,9 @@ How RatOS flashes boards today: every path (wizard, `ratos flash`, the reflash a
   - The integrated driver needs a new driver entry: TMC2240, SPI, `rref: 24000`, 0.6 A.
 - **Test:** flash the bench head from the wizard (first flash with the jumper), confirm `/dev/RatOS/bondtech-indx-t0` and the MCU connection, then reflash without the jumper.
 
-### Phase 4: INDX Klipper config, RatOS-style (L)
+### Phase 4: INDX Klipper config, RatOS-style (L) — implemented 2026-12-03, hardware test pending
+
+Implemented per the design below (see `configuration/indx/README.md`). Verified in Kalico batch mode against the real Octopus and INDX dictionaries (`scripts/indx-dev/indx-batch-test.sh`): the generated config loads, G28 runs Bondtech's homing through `[ratos_homing]`, and a print runs START_PRINT, T0 → T1 → T0 and END_PRINT. Also added: an I2C variant for LIS2DW boards, TMC2240 `rref`, extruder direction and PID handling for smart heads, the scanner mesh limits, and cold levelling (`preheat_extruder: False`). Not yet possible without hardware: Z tilt and meshing (batch mode can't simulate the load cell's force curve). Bring-up order on the printer: flash, CALIBRATE_LOAD_CELL, INDX_CALIBRATE, dock measurement, then the scanner.
 
 - Vendor and adapt the macros (Risk 3): homing, M104/M109, LOAD_FILAMENT, save_variables, START_PRINT/END_PRINT/PAUSE/RESUME, `T0`…`Tn` generated from the tool count.
 - The printer.cfg templates (eg `templates/printers/v-core-3.ts`) write default `control: pid` values into `[extruder]`. INDX's induction heater must use `control: watermark`, so the templates need to branch on the hotend type.

@@ -89,7 +89,7 @@ export const initialPrinterCfg = (config: PrinterConfiguration, helper: KlipperC
 #############################################################################################################
 [gcode_macro RatOS]
 variable_relative_extrusion: False
-variable_preheat_extruder: True
+variable_preheat_extruder: ${helper.hasIndx() ? 'False   # Bondtech INDX: level and mesh with the nozzle cold' : 'True'}
 variable_calibrate_bed_mesh: True
 variable_nozzle_priming: "primeblob"
 variable_start_print_park_in: "back"
@@ -183,6 +183,8 @@ pid_Ki: 1.08
 pid_Kd: 114
 
 ${helper.renderProbePinSection()}
+
+${helper.renderIndxToolPositions()}
 
 ${helper.renderReminders()}
 `;

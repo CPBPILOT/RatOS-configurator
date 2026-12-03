@@ -1,0 +1,128 @@
+// RatOS INDX Edition: config generation for a printer with the Bondtech INDX smart head.
+// Set INDX_DUMP_DIR to write the generated files there (eg for a Kalico batch-mode check,
+// see scripts/indx-dev/README.md).
+import { describe, expect, test } from 'vitest';
+import path from 'path';
+import { mkdir, writeFile } from 'fs/promises';
+import { getFilesToWrite, loadSerializedConfig } from '@/server/routers/printer';
+
+const fixture = path.join(__dirname, 'fixtures', 'v-core-3-500-indx.json');
+
+const sections = (content: string, name: string) => {
+	// Every [name] section's lines, until the next section
+	const result: string[][] = [];
+	let current: string[] | null = null;
+	for (const line of content.split('\n')) {
+		if (/^\[/.test(line)) {
+			current = line.trim() === `[${name}]` ? [] : null;
+			if (current) {
+				result.push(current);
+			}
+		} else if (current) {
+			current.push(line);
+		}
+	}
+	return result;
+};
+
+describe('Bondtech INDX config generation', async () => {
+	const config = await loadSerializedConfig(fixture);
+	const files = await getFilesToWrite(config);
+	const ratos = files.find((f) => f.fileName === 'RatOS.cfg')?.content ?? '';
+	const printer = files.find((f) => f.fileName === 'printer.cfg')?.content ?? '';
+
+	if (process.env.INDX_DUMP_DIR) {
+		await mkdir(process.env.INDX_DUMP_DIR, { recursive: true });
+		await Promise.all(files.map((f) => writeFile(path.join(process.env.INDX_DUMP_DIR!, f.fileName), f.content)));
+	}
+
+	test('renders no undefined values', () => {
+		for (const f of files) {
+			expect(f.content, f.fileName).not.toMatch(/undefined|\[object /);
+		}
+	});
+
+	test('connects the INDX toolboard as toolboard_t0 by its RatOS name', () => {
+		expect(ratos).toContain('[mcu toolboard_t0]\nserial: /dev/RatOS/bondtech-indx-t0');
+	});
+
+	test('keeps the induction heater on watermark control, without PID values', () => {
+		const extruderLines = [...sections(ratos, 'extruder'), ...sections(printer, 'extruder')].flat();
+		expect(extruderLines).toContain('heater_pin: indx:heater');
+		expect(extruderLines).toContain('sensor_type: indx');
+		expect(extruderLines).toContain('control: watermark');
+		expect(extruderLines.some((l) => /^\s*(control:\s*pid|pid_k[pid]\s*:)/i.test(l))).toBe(false);
+		expect(extruderLines.some((l) => /^\s*(sensor_pin|pullup_resistor)\s*:/.test(l))).toBe(false);
+	});
+
+	test("uses Bondtech's extruder direction and calibration", () => {
+		const user = sections(printer, 'extruder').flat();
+		expect(user.find((l) => l.startsWith('dir_pin:'))).toMatch(/^dir_pin: toolboard_t0:e_dir_pin/);
+		expect(user.find((l) => l.startsWith('rotation_distance:'))).toMatch(/^rotation_distance: 5\.7/);
+	});
+
+	test('configures the TMC2240 with the INDX reference resistor', () => {
+		const driver = sections(ratos, 'tmc2240 extruder').flat();
+		expect(driver).toContain('rref: 24000');
+		expect(driver).toContain('run_current: 0.6');
+	});
+
+	test('uses the LIS2DW on I2C and leaves the heatsink fan to [indx]', () => {
+		expect(sections(ratos, 'lis2dw toolboard_t0').flat()).toEqual(
+			expect.arrayContaining(['i2c_mcu: toolboard_t0', 'i2c_bus: sercom3']),
+		);
+		expect(ratos).not.toMatch(/^\[heater_fan toolhead_cooling_fan/m);
+		expect(ratos).not.toMatch(/^\[adxl345 toolboard_t0\]/m);
+	});
+
+	test('includes the INDX files after RatOS macros and homing', () => {
+		const at = (s: string) => ratos.indexOf(s);
+		expect(at('[include RatOS/indx/homing.cfg]')).toBeGreaterThan(-1);
+		expect(at('[include RatOS/indx/scanner.cfg]')).toBeGreaterThan(-1);
+		for (const ratosInclude of ['[include RatOS/printers/v-core-3/macros.cfg]', '[include RatOS.cfg]']) {
+			if (at(ratosInclude) > -1) {
+				expect(at('[include RatOS/indx/indx-tc-macros.cfg]')).toBeGreaterThan(at(ratosInclude));
+			}
+		}
+		expect(ratos).toContain('[include RatOS/z-probe/bondtech-indx-load-cell.cfg]');
+		expect(ratos).not.toMatch(/^\[probe\]/m);
+	});
+
+	test('generates T0-T5 routed to CHANGE_TOOL', () => {
+		for (let t = 0; t < 6; t++) {
+			const macro = sections(ratos, `gcode_macro T${t}`);
+			expect(macro, `T${t}`).toHaveLength(1);
+			expect(macro[0]).toContain('variable_active: False');
+			expect(macro[0]).toContain(`\tCHANGE_TOOL TOOL=${t}`);
+		}
+		expect(sections(ratos, 'gcode_macro T6')).toHaveLength(0);
+	});
+
+	test('meshes with the scanner, keeping the nozzle off the front docks', () => {
+		const mesh = sections(ratos, 'bed_mesh').flat();
+		// clearance_y 0 + scanner offset 34.472 + 1 mm margin
+		expect(mesh).toContain('mesh_min: 20,36');
+		expect(mesh).toContain('zero_reference_position: 250,250');
+		expect(ratos).toContain('[include RatOS/indx/scanner.cfg]');
+	});
+
+	test('levels and meshes with the nozzle cold', () => {
+		expect(
+			sections(printer, 'gcode_macro RatOS')
+				.flat()
+				.find((l) => l.startsWith('variable_preheat_extruder:')),
+		).toMatch(/^variable_preheat_extruder: False\b/);
+	});
+
+	test('writes TOOL_POSITIONS with placeholder front docks to printer.cfg', () => {
+		const tp = sections(printer, 'gcode_macro TOOL_POSITIONS');
+		expect(tp).toHaveLength(1);
+		const v = (name: string) => tp[0].find((l) => l.startsWith(`variable_${name}:`));
+		expect(v('tool_count')).toBe('variable_tool_count: 6');
+		expect(v('dock_dir')).toBe('variable_dock_dir: -1');
+		expect(v('docks_calibrated')).toBe('variable_docks_calibrated: False');
+		expect(v('t5_dock_y')).toMatch(/^variable_t5_dock_y: -26\b/);
+		expect(v('t6_x')).toBeUndefined();
+		expect(ratos).not.toContain('[gcode_macro TOOL_POSITIONS]');
+	});
+});

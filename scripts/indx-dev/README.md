@@ -38,6 +38,14 @@ scripts/indx-dev/batch-ratos.sh <config-dir> <file.gcode> [-d indxmcu=/work/klip
 
 Batch mode has some limits. Heaters read 0 °C (temperature waits are skipped, so the fixture sets `min_extrude_temp: 0`), and probes "trigger" wherever a probing move starts, so probe *values* are meaningless (nozzle priming is disabled in the fixture). Call `ENSURE_CRITICAL_RATOS_INIT` first in test G-code, because batch mode runs G-code before RatOS's start-up timer fires.
 
+## INDX config test
+
+```bash
+scripts/indx-dev/indx-batch-test.sh       # generate a V-Core 3 500 + INDX config, then startup / home / print with tool changes
+```
+
+This generates the config from `src/__tests__/fixtures/v-core-3-500-indx.json` with the configurator, then runs it through Kalico against the Octopus and INDX dictionaries. The print scenario uses a copy with test-only calibration values (load cell, INDX heater, docks). Batch mode can't simulate the load cell's force curve, so probing after homing reports `TapValidationError`; that's expected. `batch-ratos.sh` copies G-code responses into `klippy.log` as `gcode response: ...` lines, because batch mode otherwise loses them.
+
 ## INDX head firmware
 
 ```bash

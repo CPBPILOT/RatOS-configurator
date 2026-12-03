@@ -1,6 +1,7 @@
 import { serializeToolheadConfiguration } from '@/utils/serialization';
 import { PrinterAxis } from '@/zods/motion';
 import {
+	IndxSettings,
 	PartialToolheadConfiguration,
 	SerializedToolheadConfiguration,
 	ToolheadConfiguration,
@@ -79,6 +80,10 @@ export class ToolheadHelper<IsToolboard extends boolean> {
 	}
 	public getThermistor() {
 		return this.config.thermistor;
+	}
+	/** Bondtech INDX tool changer settings, with defaults when not set (see IndxSettings). */
+	public getIndxSettings(): IndxSettings {
+		return IndxSettings.parse(this.config.indx ?? {});
 	}
 	public getXEndstop() {
 		return this.config.xEndstop;

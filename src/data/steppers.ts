@@ -28,6 +28,13 @@ export const Steppers = z.array(Stepper).parse([
 		maxPeakCurrent: 2.8,
 	},
 	{
+		// The DX extruder motor in the INDX Smart Head. Bondtech specifies a 0.6 A run current (RMS)
+		// and doesn't publish the motor's rating, so the peak is that run current, not a datasheet value.
+		id: 'BONDTECH-INDX-DX',
+		title: 'Bondtech INDX DX Extruder Motor',
+		maxPeakCurrent: 0.85,
+	},
+	{
 		id: 'BONDTECH-42H025H-0704-002',
 		title: 'Bondtech LGX Stepper',
 		maxPeakCurrent: 0.7,

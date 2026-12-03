@@ -489,6 +489,15 @@ export const Board = z
 						}),
 					),
 			)
+			// I2C, on the board's own MCU (eg the Bondtech INDX PCB: sercom3)
+			.or(
+				z.object({
+					axesMap: z.string().optional(),
+					i2c: z.object({
+						bus: z.string(),
+					}),
+				}),
+			)
 			.optional(),
 		path: BoardPath,
 	})

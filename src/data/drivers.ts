@@ -162,6 +162,7 @@ export const Drivers = z.array(Driver).parse([
 		coolingCurrentThreshold: 1.1,
 		voltages: [24],
 		maxCurrent: 0.6,
+		rref: 24000,
 	},
 	{
 		id: 'LDO-2240-UART',

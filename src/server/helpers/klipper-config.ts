@@ -37,6 +37,11 @@ import {
 	VAOCControlPoints,
 } from '@/server/helpers/config-generation/ratrig-vaoc';
 import { renderTemplateAsync } from '@/templates/template-api';
+import {
+	renderIndxIncludes,
+	renderIndxMeshSection,
+	renderIndxToolPositions,
+} from '@/server/helpers/config-generation/indx';
 
 type WritableFiles = { fileName: string; content: string; overwrite: boolean; order?: number }[];
 type ExcludeStepperParameters<T extends string> = (T extends
@@ -469,10 +474,13 @@ export const constructKlipperConfigHelpers = async (
 			if (config.controlboard.LIS2DW != null) {
 				result.push(''); // Add a newline for readability.
 				result.push(`[lis2dw controlboard]`);
-				result.push(`cs_pin: ${config.controlboard.LIS2DW.cs_pin}`);
-				if ('hardware' in config.controlboard.LIS2DW) {
+				if ('i2c' in config.controlboard.LIS2DW) {
+					result.push(`i2c_bus: ${config.controlboard.LIS2DW.i2c.bus}`);
+				} else if ('hardware' in config.controlboard.LIS2DW) {
+					result.push(`cs_pin: ${config.controlboard.LIS2DW.cs_pin}`);
 					result.push(`spi_bus: ${config.controlboard.LIS2DW.hardware.bus}`);
 				} else {
+					result.push(`cs_pin: ${config.controlboard.LIS2DW.cs_pin}`);
 					result.push(`spi_software_mosi_pin: ${config.controlboard.LIS2DW.software.mosi}`);
 					result.push(`spi_software_miso_pin: ${config.controlboard.LIS2DW.software.miso}`);
 					result.push(`spi_software_sclk_pin: ${config.controlboard.LIS2DW.software.sclk}`);
@@ -615,6 +623,21 @@ export const constructKlipperConfigHelpers = async (
 			if (rail == null) {
 				throw new Error(`No rail found for axis ${axis}`);
 			}
+			// Smart heads (eg the Bondtech INDX) define their own extruder direction and heater control
+			const smartHead =
+				rail.axis === PrinterAxis.extruder || rail.axis === PrinterAxis.extruder1
+					? utils.getToolhead(rail.axis)?.getToolboard()?.smartHead
+					: undefined;
+			if (smartHead != null) {
+				// Bondtech's reference config has the DX motor un-inverted, and the INDX tool-change
+				// macros' filament moves assume that direction.
+				directionInverted = false;
+				// The induction heater uses watermark control (hotends/bondtech-indx.cfg); PID values from
+				// the printer template would override it.
+				additionalLines = additionalLines?.filter(
+					(line) => !/^\s*(control|pid_\w+)\s*:/i.test(line),
+				) as typeof additionalLines;
+			}
 			const dirComment = directionInverted
 				? `# Remove ! in front of pin name to reverse the direction of ${utils.getAxisStepperName(rail.axis)}`
 				: `# Add ! in front of pin name to reverse the direction of ${utils.getAxisStepperName(rail.axis)}`;
@@ -663,6 +686,12 @@ export const constructKlipperConfigHelpers = async (
 			}
 			if (additionalLines != null) {
 				section.push(...additionalLines);
+			}
+			if (smartHead === 'bondtech-indx') {
+				section.push(
+					'# Bondtech INDX: the induction heater uses watermark control (RatOS/hotends/bondtech-indx.cfg).',
+					'# Do not add PID values or run PID_CALIBRATE.',
+				);
 			}
 			return section.join('\n') + '\n';
 		},
@@ -775,6 +804,9 @@ export const constructKlipperConfigHelpers = async (
 				if ('senseResistor' in rail.driver) {
 					section.push(`sense_resistor: ${rail.driver.senseResistor}`);
 				}
+			}
+			if ('rref' in rail.driver && rail.driver.rref != null) {
+				section.push(`rref: ${rail.driver.rref}`);
 			}
 			return section.join('\n') + '\n';
 		},
@@ -917,6 +949,13 @@ export const constructKlipperConfigHelpers = async (
 							// result.push('[bed_mesh]');
 							// result.push(`zero_reference_position: ${config.size.x / 2},${config.size.y / 2}`);
 							extrasGenerator.addReminder(reminder.join('\n'));
+						}
+						break;
+					case 'bondtech-indx-load-cell':
+						// [load_cell_probe] is complete in RatOS/z-probe/bondtech-indx-load-cell.cfg (no pin)
+						if (!onlyPins) {
+							result.push('# Bondtech INDX load cell probe: tune [load_cell_probe] z_offset here if needed.');
+							result.push('# Calibrate the load cell first (INDX calibration), it saves its values with SAVE_CONFIG.');
 						}
 						break;
 					default:
@@ -1264,9 +1303,34 @@ export const constructKlipperConfigHelpers = async (
 			return extrasGenerator.getReminders().join('\n');
 		},
 		renderMacros() {
-			return utils
+			const macros = utils
 				.formatInlineComments(utils.getToolheads().flatMap((th) => th.renderToolheadMacro().split('\n')))
 				.join('\n');
+			const indx = utils.getToolheads().find((th) => th.getToolboard()?.smartHead === 'bondtech-indx');
+			if (indx == null) {
+				return macros;
+			}
+			// After RatOS's own macros and homing (included by renderBase), see renderIndxIncludes
+			return [
+				'# Bondtech INDX tool changer (RatOS/indx/)',
+				renderIndxIncludes(indx.getIndxSettings()),
+				'',
+				renderIndxMeshSection(indx.getIndxSettings(), { x: config.size.x, y: config.size.y }),
+				'',
+				macros,
+			].join('\n');
+		},
+		/** Whether the printer has a Bondtech INDX tool changer. */
+		hasIndx() {
+			return utils.getToolheads().some((th) => th.getToolboard()?.smartHead === 'bondtech-indx');
+		},
+		/** Bondtech INDX TOOL_POSITIONS for printer.cfg (empty without an INDX). */
+		renderIndxToolPositions() {
+			const indx = utils.getToolheads().find((th) => th.getToolboard()?.smartHead === 'bondtech-indx');
+			if (indx == null) {
+				return '';
+			}
+			return renderIndxToolPositions(indx.getIndxSettings(), { x: config.size.x, y: config.size.y });
 		},
 		uncommentIf(condition: boolean | undefined | null) {
 			return condition === true ? '' : '#';

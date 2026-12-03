@@ -21,6 +21,8 @@ export const thermistors = [
 	'SliceEngineering 450',
 	'TDK NTCG104LH104JT1',
 	'PT1000',
+	// Bondtech INDX: IR sensor read by Kalico's [indx] module (smart head, see Board.smartHead)
+	'indx',
 ] as const;
 
 let startsWithServerValidation = '';
