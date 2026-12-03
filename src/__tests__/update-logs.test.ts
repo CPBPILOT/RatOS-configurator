@@ -12,6 +12,17 @@ import {
 	type LogEntry,
 } from '@/server/routers/update-logs';
 
+// The server logger writes through a pino/file worker that opens LOG_FILE asynchronously.
+// These tests point LOG_FILE into TEST_LOG_DIR and delete that directory after each test, so
+// a logger created here could open its file after the directory is gone, and the worker's
+// ENOENT surfaces as an unhandled error that fails the run at random. The tests don't check
+// the server log, so use a silent logger without a file.
+vi.mock('@/server/helpers/logger', async () => {
+	const pino = (await import('pino')).default;
+	const silent = pino({ level: 'silent' });
+	return { getLogger: () => silent };
+});
+
 // Test environment setup - relies on test-setup.ts and .env.test.local
 const TEST_LOG_DIR = path.join(tmpdir(), 'ratos-test-logs');
 const TEST_LOG_FILE = path.join(TEST_LOG_DIR, 'ratos-update.log');
