@@ -244,6 +244,15 @@ export const ToolboardPinMap = PinMap.extend({
 		),
 );
 
+// Smart heads (Board.smartHead) bring their own heater, temperature sensor, accelerometer and
+// heatsink fan, so RatOS only wires up the extruder motor (plus optional pins like the part fan).
+export const SmartHeadPinMap = PinMap.extend({
+	e_step_pin: z.string(),
+	e_dir_pin: z.string(),
+	e_enable_pin: z.string(),
+	e_uart_pin: z.string(),
+});
+
 export const UARTPins = z.object({
 	uart_pin: z.string(),
 	uart_address: z.string().optional(),
@@ -353,6 +362,12 @@ export const Board = z
 		 * uses the board's own flashScript.
 		 */
 		prebuiltFirmware: z.boolean().optional(),
+		/**
+		 * A toolboard whose own Klipper module owns the hotend (eg the Bondtech INDX: Kalico's
+		 * [indx] module drives the induction heater, reads the IR temperature sensor and runs the
+		 * heatsink fan). Its pin map only needs the extruder motor pins, see SmartHeadPinMap.
+		 */
+		smartHead: z.enum(['bondtech-indx']).optional(),
 		documentationLink: z.string().optional(),
 		hasQuirksFiles: z.boolean().optional(),
 		driverCount: z.number(),

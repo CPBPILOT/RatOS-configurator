@@ -143,7 +143,7 @@ Sizes are relative (S, M, L).
 - Read-only snapshot of the printer's config taken through Moonraker (`~/Projects/printer-snapshot-3-dp0/`, kept outside git).
 - Backups: not needed. The INDX edition goes on a **new SD card** and the current card stays untouched.
 
-### Phase 1: RatOS on Kalico (L, go/no-go) — nearly done
+### Phase 1: RatOS on Kalico (L, go/no-go) ✅
 
 1. ✅ `CPBPILOT/klipper@indx/v2.1.x`: Kalico `main` with RatOS's 6 patches ported in 4 commits (`log_points`, reactor yields for large meshes, slow-template warnings, `split_delta_z` minimum 0.001), plus a test-double fix.
 2. ✅ Dev containers: `scripts/indx-dev/` (Bullseye/Python 3.9 test image, and a Kalico-CI firmware builder).
@@ -160,7 +160,9 @@ Sizes are relative (S, M, L).
 
 - **Gate:** if RatOS can't be made to run on Kalico, fall back to mainline Klipper (scanner deferred). Currently passing.
 
-### Phase 2: Build pipeline and alpha image (M)
+### Phase 2: Build pipeline and alpha image (M) ✅
+
+Done 2026-12-03: configurator CI publishes `indx/v2.1.x-deployment`, and the first image (2.1.3.1-alpha.1, rpi32) builds. Image fixes needed on Ubuntu 24.04 runners: register qemu-arm with the `C` (credentials) flag so `sudo` works in the chroot; install pnpm 9 (newer pnpm has no 32-bit ARM build); build Crowsnest's camera-streamer from the `mryel00` fork (its `legacy/bullseye` branch is gone from `ayufan`).
 
 - **Configurator CI** on `CPBPILOT/RatOS-configurator`:
   - build `indx/v2.1.x` into `indx/v2.1.x-deployment`, the prebuilt branch printers install and update from;
@@ -177,7 +179,9 @@ Sizes are relative (S, M, L).
 - **You:** once the printer is back together, flash the alpha image onto the new SD card, boot it, and run the wizard to generate a fresh config.
 - The RatOS Beacon modules on Kalico move to Phase 9 (only needed for sharing).
 
-### Phase 3: INDX head flashing (M) — design done 2026-12-02
+### Phase 3: INDX head flashing (M) — implemented 2026-12-03, hardware test pending
+
+Implemented as designed below: `configuration/boards/bondtech-indx/` (see its README), the `smartHead` board property (`SmartHeadPinMap`: only the extruder motor pins are required), the `BONDTECH-INDX-TMC2240` driver, the wizard's DFU detection using the board's own `dfu.flashDevice`, and the `indx-firmware` job in `indx-publish.yml` (`scripts/indx-dev/ci-build-indx-firmware.sh`). The head's firmware version matches the host's because both build from the same fork and commit.
 
 How RatOS flashes boards today: every path (wizard, `ratos flash`, the reflash after Klipper updates) calls `compileFirmware()`. That copies the board's `firmware.config`, stamps RatOS's naming serial `<board id>-<toolhead suffix>` into it, and runs `make` on the printer. It then flashes with `flash-path.sh` (toolboards running Klipper), the board's own script, or `dfu-flash.sh` (STM32 DFU only). None of this works for INDX, because its firmware needs C++20 (Risk 2) and its bootloader isn't STM32 DFU. The design:
 

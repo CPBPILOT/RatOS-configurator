@@ -153,6 +153,17 @@ export const Drivers = z.array(Driver).parse([
 		maxCurrent: 2.1,
 	},
 	{
+		// Integrated on the INDX PCB (rref 24000). Bondtech: 0.6 A for the DX extruder, which the
+		// tool-change macros are calibrated for.
+		id: 'BONDTECH-INDX-TMC2240',
+		title: 'Bondtech INDX TMC2240',
+		type: 'TMC2240',
+		protocol: 'SPI',
+		coolingCurrentThreshold: 1.1,
+		voltages: [24],
+		maxCurrent: 0.6,
+	},
+	{
 		id: 'LDO-2240-UART',
 		title: 'LDO TMC2240 UART',
 		type: 'TMC2240',

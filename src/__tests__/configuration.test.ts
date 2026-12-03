@@ -73,6 +73,38 @@ describe('configuration', async () => {
 	test.concurrent('has valid extruder configuration files', async () => {
 		expect(parsedExtruders.length).toBeGreaterThan(0);
 	});
+	describe('Bondtech INDX smart head (RatOS INDX Edition)', async () => {
+		const indx = parsedBoards.find((b) => b.id === 'bondtech-indx');
+		if (indx == null) {
+			throw new Error('bondtech-indx board definition not found');
+		}
+		test('is a smart head toolboard with prebuilt firmware', async () => {
+			expect(indx.isToolboard).toBe(true);
+			expect(indx.smartHead).toBe('bondtech-indx');
+			expect(indx.prebuiltFirmware).toBe(true);
+			expect(indx.dfu?.flashDevice).toBe('04d8:e483');
+		});
+		test('only needs the extruder motor pins', async () => {
+			const pins = await parseBoardPinConfig(indx);
+			expect(pins.e_step_pin).toBe('PB12');
+			expect(pins.e_uart_pin).toBe('PA10');
+			// The [indx] module owns the heater and temperature sensor
+			expect(pins.e_heater_pin).toBeUndefined();
+			expect(pins.e_sensor_pin).toBeUndefined();
+		});
+		test('firmware config uses the RatOS serial instead of the chip ID', async () => {
+			const firmwareConfig = await readFile(path.join(indx.path, 'firmware.config'), 'utf8');
+			expect(firmwareConfig).not.toMatch(/^CONFIG_USB_SERIAL_NUMBER_CHIPID=y$/m);
+			expect(firmwareConfig).toMatch(/^CONFIG_WANT_INDX_HEATER=y$/m);
+		});
+		test('flash script and udev rule use the T0 name CI stamps into the firmware', async () => {
+			const flashScript = await readFile(path.join(indx.path, 'flash.sh'), 'utf8');
+			expect(flashScript).toContain(`BOARD_SERIAL_PATH=/dev/RatOS/${indx.id}-t0`);
+			const rules = await readFile(path.join(indx.path, '98-bondtech-indx.rules'), 'utf8');
+			expect(rules).toContain('ENV{ID_VENDOR}=="Bondtech", ENV{ID_MODEL}=="INDX"');
+			expect(rules).toContain('SYMLINK+="RatOS/$env{ID_USB_SERIAL_SHORT}"');
+		});
+	});
 	test.concurrent('has valid z-probe configuration files', async () => {
 		expect(parsedProbes.length).toBeGreaterThan(0);
 	});

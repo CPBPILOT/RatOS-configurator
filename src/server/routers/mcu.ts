@@ -542,7 +542,12 @@ export const mcuRouter = router({
 			boardRequired: true,
 		})
 		.query(async ({ ctx, input }) => {
-			const dfuDeviceCount = parseInt((await promisify(exec)('lsusb | grep "0483:df11" | wc -l')).stdout, 10);
+			// The board's own bootloader ID (eg 04d8:e483 for the Bondtech INDX), STM32 DFU otherwise
+			const flashDevice = ctx.board?.dfu?.flashDevice ?? '0483:df11';
+			if (!/^[0-9a-f]{4}:[0-9a-f]{4}$/i.test(flashDevice)) {
+				throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: `Invalid DFU device ID ${flashDevice}` });
+			}
+			const dfuDeviceCount = parseInt((await promisify(exec)(`lsusb | grep -i "${flashDevice}" | wc -l`)).stdout, 10);
 			if (dfuDeviceCount === 1) {
 				return true;
 			}

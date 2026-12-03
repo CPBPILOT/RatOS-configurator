@@ -15,6 +15,7 @@ on:
       - "src/**"
       - "configuration/**"
       - "scripts/*.sh"
+      - "scripts/indx-dev/ci-build-indx-firmware.sh"
       - ".github/workflows/indx-publish.yml"
       - ".github/workflows/ci.yml"
   workflow_dispatch:
@@ -28,9 +29,46 @@ jobs:
     name: Lint, typecheck and tests
     uses: ./.github/workflows/ci.yml
 
+  # The INDX Smart Head firmware needs C++20, which RatOS's Bullseye images can't compile,
+  # so it ships prebuilt in the deployment (configuration/boards/bondtech-indx/firmware/).
+  # It is built from the same Kalico commit printers are pinned to, with Kalico's CI
+  # toolchain (Ubuntu 24.04, gcc-arm-none-eabi 13.2).
+  indx-firmware:
+    name: Build INDX Smart Head firmware
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --yes --no-install-recommends binutils gcc-arm-none-eabi \
+            binutils-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+
+      # Same repository and commit as the printers (klipper-fork-migration.sh and the
+      # pinned_commit in moonraker.conf). A full clone, so the firmware's version string
+      # (git describe) matches the host's.
+      - name: Check out the pinned Kalico commit
+        run: |
+          url=$(sed -n -E 's/^readonly RATOS_FORK_URL="(.*)"$/\1/p' configuration/scripts/klipper-fork-migration.sh)
+          commit=$(awk '/^\[update_manager klipper\]/{s=1;next} /^\[/{s=0} s&&/^pinned_commit:/{print $2}' configuration/moonraker.conf)
+          echo "Building from $url at $commit"
+          [ -n "$url" ] && [ -n "$commit" ]
+          git clone --quiet --filter=blob:none --no-checkout "$url" klipper
+          git -C klipper checkout --quiet --detach "$commit"
+
+      - name: Build
+        run: scripts/indx-dev/ci-build-indx-firmware.sh klipper indx-firmware
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: indx-firmware
+          path: indx-firmware/
+          if-no-files-found: error
+
   publish:
     name: Build and publish to indx/v2.1.x-deployment
-    needs: ci
+    needs: [ci, indx-firmware]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -39,6 +77,12 @@ jobs:
       TARGET_BRANCH: indx/v2.1.x-deployment
     steps:
       - uses: actions/checkout@v4
+
+      - name: Add the prebuilt INDX Smart Head firmware
+        uses: actions/download-artifact@v4
+        with:
+          name: indx-firmware
+          path: configuration/boards/bondtech-indx/firmware/
 
       - uses: pnpm/action-setup@v4
         with:

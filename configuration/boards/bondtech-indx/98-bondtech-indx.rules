@@ -1,0 +1,9 @@
+# Bondtech INDX Smart Head
+# RatOS's generic rule (97-ratos.rules) only names boards whose USB manufacturer is "Klipper";
+# the INDX firmware reports "Bondtech" / "INDX". Its bootloader reports a different product
+# ("INDX Toolboard Bootloader"), so the name only exists while the firmware is running.
+SUBSYSTEMS=="usb", ATTRS{idProduct}=="e483", ATTRS{idVendor}=="04d8", ATTRS{serial}=="bondtech-indx", ACTION=="add", SYMLINK+="bondtech-indx", RUN+="/home/pi/printer_data/config/RatOS/scripts/klipper-mcu-added.sh"
+SUBSYSTEMS=="usb", ENV{ID_USB_SERIAL_SHORT}=="", GOTO="bondtech_indx_end"
+SUBSYSTEMS=="usb", ENV{ID_VENDOR}=="Bondtech", ENV{ID_MODEL}=="INDX", ACTION=="add", SYMLINK+="RatOS/$env{ID_USB_SERIAL_SHORT}", RUN+="/home/pi/printer_data/config/RatOS/scripts/klipper-mcu-added.sh"
+
+LABEL="bondtech_indx_end"

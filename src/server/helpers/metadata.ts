@@ -10,6 +10,7 @@ import {
 	ControlBoardPinMap,
 	ExtruderlessControlBoardPinMap,
 	PinMap,
+	SmartHeadPinMap,
 	Toolboard,
 	ToolboardPinMap,
 } from '@/zods/boards';
@@ -231,7 +232,16 @@ export const parseBoardPinConfig = async <IsToolboard extends boolean, TExtruder
 				? board.extruderlessConfig
 				: 'config.cfg',
 	);
-	const zod = board.isToolboard ? ToolboardPinMap : extruderLess ? ExtruderlessControlBoardPinMap : ControlBoardPinMap;
+	// Smart heads own their hotend, so they only provide the extruder motor pins.
+	// TODO(indx, phase 4): config generation must branch on board.smartHead before it reads
+	// heater, sensor or accelerometer pins from a smart head's pin map.
+	const zod = board.isToolboard
+		? board.smartHead != null
+			? SmartHeadPinMap
+			: ToolboardPinMap
+		: extruderLess
+			? ExtruderlessControlBoardPinMap
+			: ControlBoardPinMap;
 	return zod.parse(await parsePinAlias(file)) as PinMapZodFromBoard<IsToolboard, TExtruderLess>;
 };
 

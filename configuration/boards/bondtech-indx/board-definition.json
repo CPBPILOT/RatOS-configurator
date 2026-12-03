@@ -1,0 +1,38 @@
+{
+	"$schema": "../board-definition.schema.json",
+	"boardImageFileName": "board.webp",
+	"isToolboard": true,
+	"smartHead": "bondtech-indx",
+	"prebuiltFirmware": true,
+	"name": "INDX Smart Head",
+	"manufacturer": "Bondtech",
+	"id": "bondtech-indx",
+	"firmwareBinaryName": "firmware-bondtech-indx.bin",
+	"compileScript": "compile.sh",
+	"flashScript": "flash.sh",
+	"documentationLink": "https://github.com/BondtechAB/INDX#4-flash-the-bondtech-indx-pcb",
+	"driverCount": 1,
+	"integratedDrivers": {
+		"extruder": "BONDTECH-INDX-TMC2240"
+	},
+	"driverVoltages": [24],
+	"stepperSPI": {
+		"software": {
+			"sclk": "PA5",
+			"mosi": "PA4",
+			"miso": "PA7"
+		}
+	},
+	"dfu": {
+		"flashDevice": "04d8:e483",
+		"dfuBootImage": "board.webp",
+		"instructions": [
+			"Set the CAN/USB switch to USB on both the INDX PCB inside the Smart Head and the Link Board.",
+			"Connect the Link Board to the Raspberry Pi with a USB cable, and to 24V from the power supply.",
+			"With the power off, fit the CAN RESET jumper on the INDX PCB (marked DFU BOOTLOADER in the picture).",
+			"Power on. The Smart Head now starts in its bootloader instead of its firmware."
+		],
+		"reminder": "After flashing, power off, remove the CAN RESET jumper and power on again. Later firmware updates don't need the jumper.",
+		"hasBoot0Jumper": false
+	}
+}
