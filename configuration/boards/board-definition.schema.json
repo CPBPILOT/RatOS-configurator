@@ -71,6 +71,11 @@
 			"description": "Firmware is built by CI and shipped in the board directory as firmware/<firmwareBinaryName> instead of being compiled on the printer. All flash methods use the board's flashScript.",
 			"type": "boolean"
 		},
+		"smartHead": {
+			"description": "A toolboard whose own Klipper module owns the hotend (heater, temperature sensor, heatsink fan). Its toolboard-config.cfg only needs the extruder motor pins.",
+			"type": "string",
+			"enum": ["bondtech-indx"]
+		},
 		"hasQuirksFiles": {
 			"description": "Whether this board has a quirks file that needs to be loaded (must be called quirks.cfg and quirks-toolboard.cfg)",
 			"type": "boolean"

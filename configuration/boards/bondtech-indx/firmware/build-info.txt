@@ -1,0 +1,5 @@
+Firmware:  firmware-bondtech-indx.bin (53372 bytes, sha256 1fe5f2ba2ea95cd24dabe7b2ac06443c4b0238ed43a88f6966570a5c789eb424)
+Version:   v0.10.0-2044-g9248f2a5
+Kalico:    9248f2a518190b0da1d504214ddae44b1612c068
+USB:       04d8:e483 serial bondtech-indx-t0
+Compiler:  arm-none-eabi-gcc (15:13.2.rel1-2) 13.2.1 20231009
