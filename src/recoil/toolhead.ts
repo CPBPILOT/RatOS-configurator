@@ -11,7 +11,7 @@ import {
 	ToolheadConfiguration,
 	ToolNumber,
 } from '@/zods/toolhead';
-import { PrinterState } from '@/recoil/printer';
+import { PrinterState, readPrinterAtom } from '@/recoil/printer';
 import { moonrakerWriteEffect } from '@/components/sync-with-moonraker';
 import { getLogger } from '@/app/_helpers/logger';
 import { serializePartialToolheadConfiguration } from '@/utils/serialization';
@@ -28,41 +28,38 @@ export const isAxisValidForTool = (axis: PrinterAxis, tool: ToolNumber) => {
 };
 
 /**
- * The selected printer's default toolhead for a tool number (null when the printer has no such tool).
- * RatOS INDX Edition: the toolhead state falls back to this when nothing usable is saved, so a lost or
- * unreadable toolhead doesn't leave the wizard without one (its toolboard and hardware steps vanish
- * and Hardware Selection can never be completed).
+ * The saved printer's default toolhead for a tool number (null when there's no saved printer or it has no
+ * such tool). RatOS INDX Edition: the toolhead state falls back to this when nothing usable is saved, so a
+ * lost or unreadable toolhead doesn't leave the wizard without one (its toolboard step vanishes and
+ * Hardware Selection can never be completed). Read here rather than used as the atom's default: a
+ * selector default makes Recoil rename the atom's key (`__withFallback`), which moves the saved state.
  */
-const PrinterDefaultToolheadState = selectorFamily<
-	(ToolheadConfiguration<any> & { toolNumber: ToolNumber }) | null,
-	ToolNumber
->({
-	key: 'PrinterDefaultToolhead',
-	get:
-		(param) =>
-		({ get }) => {
-			const printer = get(PrinterState);
-			const th = printer?.defaults.toolheads.find((t) => new ToolheadHelper(t).getTool() === param);
-			return th == null ? null : { ...th, toolNumber: param };
-		},
-});
+const readDefaultToolhead = async (
+	read: ReadAtomInterface['read'],
+	param: ToolNumber,
+): Promise<(ToolheadConfiguration<any> & { toolNumber: ToolNumber }) | null> => {
+	const printer = await readPrinterAtom({ read });
+	const th = printer?.defaults.toolheads.find((t) => new ToolheadHelper(t).getTool() === param);
+	const parsed = ToolheadConfiguration.safeParse(th);
+	return parsed.success ? { ...parsed.data, toolNumber: param } : null;
+};
 
 export const PrinterToolheadState = atomFamily<
 	(ToolheadConfiguration<any> & { toolNumber: ToolNumber }) | null,
 	ToolNumber
 >({
 	key: 'PrinterToolhead',
-	default: PrinterDefaultToolheadState,
+	default: null,
 	effects: (param) => [
 		moonrakerWriteEffect(),
 		syncEffect({
 			read: async ({
 				read,
-			}: ReadAtomInterface): Promise<(ToolheadConfiguration<any> & { toolNumber: ToolNumber }) | DefaultValue> => {
+			}: ReadAtomInterface): Promise<(ToolheadConfiguration<any> & { toolNumber: ToolNumber }) | null> => {
 				const state = await read(PrinterToolheadState(param).key);
 				// Nothing saved: use the printer's default toolhead
 				if (state == null || state instanceof DefaultValue || typeof state !== 'object') {
-					return new DefaultValue();
+					return await readDefaultToolhead(read, param);
 				}
 				const { toolNumber: tNum, ...printerToolheadState } = state as ToolheadConfiguration<any> & {
 					toolNumber: ToolNumber;
@@ -119,9 +116,9 @@ export const PrinterToolheadState = atomFamily<
 						);
 					}
 					// If all else fails, fall back to the printer's default toolhead
-					return new DefaultValue();
+					return await readDefaultToolhead(read, param);
 				}
-				return new DefaultValue();
+				return await readDefaultToolhead(read, param);
 			},
 			write: ({ write }: WriteAtomInterface, newValue) => {
 				// Serialize the toolhead configuration before storing it
@@ -183,7 +180,7 @@ export const PrinterToolheadsState = selector<(ToolheadConfiguration<any> & { to
 
 export const LoadablePrinterToolheadsState = selector<(ToolheadConfiguration<any> & { toolNumber: ToolNumber })[]>({
 	key: 'LoadablePrinterToolheadsState',
-	get: async ({ get }) => {
+	get: ({ get }) => {
 		const loadable = get(noWait(PrinterToolheadsState));
 		return {
 			hasValue: () => loadable.contents,

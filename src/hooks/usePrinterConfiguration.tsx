@@ -355,7 +355,7 @@ export const ControllerFanState = atom<z.infer<typeof Fan> | null>({
 
 export const PrinterConfigurationState = selector<z.infer<typeof PartialPrinterConfiguration> | null>({
 	key: 'PrinterConfiguration',
-	get: async ({ get }) => {
+	get: ({ get }) => {
 		const {
 			printer,
 			printerSize,
@@ -425,7 +425,7 @@ export const PrinterConfigurationState = selector<z.infer<typeof PartialPrinterC
 
 export const LoadablePrinterConfigurationState = selector<z.infer<typeof PartialPrinterConfiguration>>({
 	key: 'LoadablePrinterConfigurationState',
-	get: async ({ get }) => {
+	get: ({ get }) => {
 		const loadable = get(noWait(PrinterConfigurationState));
 		return {
 			hasValue: () => loadable.contents,

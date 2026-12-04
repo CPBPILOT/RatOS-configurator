@@ -81,7 +81,7 @@ export const PrinterState = atom<z.infer<typeof PrinterDefinitionWithResolvedToo
 
 export const LoadablePrinterState = selector<z.infer<typeof PrinterDefinitionWithResolvedToolheads> | null>({
 	key: 'LoadablePrinterState',
-	get: async ({ get }) => {
+	get: ({ get }) => {
 		const loadable = get(noWait(PrinterState));
 		return {
 			hasValue: () => loadable.contents,
@@ -162,7 +162,7 @@ export const PrinterRailsState = selector<z.infer<typeof PrinterRail>[]>({
 
 export const LoadablePrinterRailsState = selector<z.infer<typeof PrinterRail>[]>({
 	key: 'LoadablePrinterRailsState',
-	get: async ({ get }) => {
+	get: ({ get }) => {
 		const loadable = get(noWait(PrinterRailsState));
 		return {
 			hasValue: () => loadable.contents,
