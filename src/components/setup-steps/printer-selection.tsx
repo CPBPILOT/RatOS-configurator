@@ -232,7 +232,8 @@ export const PrinterSelection: React.FC<StepScreenProps> = (props) => {
 					if (oldToolheads.length < printer.defaults.toolheads.length) {
 						printer.defaults.toolheads.slice(oldToolheads.length).forEach((th) => {
 							const toolNumber = new ToolheadHelper(th).getTool();
-							set(PrinterToolheadState(toolNumber), { ...oldToolheads[0], toolNumber });
+							// Copy the first toolhead, or use the printer's default when there is none
+							set(PrinterToolheadState(toolNumber), { ...(oldToolheads[0] ?? th), toolNumber });
 						});
 					}
 					set(
