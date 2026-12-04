@@ -251,6 +251,23 @@ Found on that run, still open:
 - **Printable area:** compute the area every tool can reach, from the dock clearance (Bondtech says it costs up to 28.5 mm of Y) and the calibrated per-tool XY offsets. Generate the axis limits and mesh bounds from it, and show the bed size to enter in the slicer. Recompute after offset calibration (Phase 6).
 - Zod schemas, config generation, tests.
 
+### Phase 5b: Optional tool-change purge and wipe (M) — proposed 2026-12-04
+
+Bondtech's development kit doesn't purge (each tool has its own nozzle; a small slicer wipe tower is recommended). Prusa's CORE One INDX integration does, and its sequence is the model (Prusa video "Quick INDX Update – Nozzle Purge & Waste Solution", transcript from the user):
+1. pick up the tool;
+2. move to the waste bucket, heat to printing temperature there, and wipe off any ooze from docking;
+3. purge into the front of a V-shaped silicone block, so pressure builds up in the nozzle;
+4. pass through the brush behind it, which knocks the purge off into the bucket;
+5. print;
+6. on park, the nozzle sits on a silicone pad in the dock, which holds pressure and stops passive leaking while it cools. A side fan speeds up the cooling of the docked tools.
+
+For INDX Edition:
+- **Macro:** an optional step in `_CHANGE_TOOL_APPLY` between `_PICKUP_TOOL` and the Z restore: move to the bucket, heat there (the pickup already starts heating), purge a set length at a set speed, then wipe across the brush and return. Also usable at print start in place of the prime blob.
+- **Settings**, next to the dock positions in `TOOL_POSITIONS` (printer.cfg): enable/disable, bucket and brush XY, purge length and speed, wipe moves, Z height. Measured on the calibration page (Phase 6).
+- **Wizard:** a "Purge bucket and brush fitted" yes/no in the INDX section. When yes, the slicer wipe tower can be turned off (Phase 7 docs).
+- **Hardware (user):** a bucket, a silicone block and a brush mounted where the head reaches them without crossing the docks; silicone pads in the docks; optional dock cooling fan. None of this exists for the V-Core yet.
+- Open: location on a V-Core 3 with front docks; every tool change or only when the slicer asks.
+
 ### Phase 6: Guided INDX calibration page (M–L)
 
 A `/configure/indx` page modelled on RatOS's VAOC page, covering: bring-up checks → load cell calibration → dock Y, then dock X for each tool → tool-change test → Z offsets (`CAL_Z`) and XY offsets → scanner calibration (drive current, then the eddy calibration) → input shaper on the LIS2DW. Values are saved automatically. Plus a status panel.
