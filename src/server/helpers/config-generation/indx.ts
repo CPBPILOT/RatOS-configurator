@@ -120,13 +120,11 @@ export const renderIndxToolPositions = (settings: IndxSettings, size: { x: numbe
 		`${geometry.clearanceY}        # placeholder: measure, see above (${settings.dockSide} docks)`,
 	);
 	template = setVariable(template, 'docks_calibrated', 'False');
-	template = setVariable(
-		template,
-		'purge_enabled',
-		settings.hasPurgeBucket
-			? 'True        # purge bucket and brush fitted: save their positions (see above) before printing'
-			: 'False',
-	);
+	const purge = settings.purgeBucket === 'purge-and-wipe';
+	const wipe = settings.purgeBucket !== 'none';
+	const savePositions = '        # save the positions (see above) before printing';
+	template = setVariable(template, 'purge_enabled', purge ? `True${savePositions}` : 'False');
+	template = setVariable(template, 'wipe_enabled', wipe ? `True${savePositions}` : 'False');
 	const lines = template.split('\n');
 	const first = lines.findIndex((l) => /^variable_t\d+_x:/.test(l));
 	const last = lines.length - 1 - [...lines].reverse().findIndex((l) => /^variable_t\d+_dock_y:/.test(l));

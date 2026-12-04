@@ -31,8 +31,9 @@ export const indxDockSideOptions = [
 	{ id: 'rear' as const, title: 'Rear' },
 ];
 export const indxPurgeBucketOptions = [
-	{ id: 'no' as const, title: 'No purge bucket' },
-	{ id: 'yes' as const, title: 'Purge bucket and brush fitted' },
+	{ id: 'none' as const, title: 'None' },
+	{ id: 'wipe' as const, title: 'Brush only: wipe after each tool change (with a prime tower)' },
+	{ id: 'purge-and-wipe' as const, title: 'Silicone block and brush: purge and wipe (no prime tower)' },
 ];
 export const indxScannerOptions = [
 	{ id: 'yes' as const, title: 'INDX Eddy Current Scanner fitted' },

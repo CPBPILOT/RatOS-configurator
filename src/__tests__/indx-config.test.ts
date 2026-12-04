@@ -132,6 +132,7 @@ describe('Bondtech INDX config generation', async () => {
 		expect(v('t5_dock_y')).toMatch(/^variable_t5_dock_y: -26\b/);
 		expect(v('t6_x')).toBeUndefined();
 		expect(v('purge_enabled')).toBe('variable_purge_enabled: False');
+		expect(v('wipe_enabled')).toBe('variable_wipe_enabled: False');
 		expect(v('purge_length')).toBe('variable_purge_length: 10.0');
 		expect(ratos).not.toContain('[gcode_macro TOOL_POSITIONS]');
 	});
@@ -147,18 +148,27 @@ describe('Bondtech INDX config generation', async () => {
 describe('Bondtech INDX purge bucket', async () => {
 	const base = await readSerializedConfig(fixture);
 	const th = base.toolheads[0];
-	const config: SerializedPrinterConfiguration = {
-		...base,
-		toolheads: [{ ...th, indx: { ...th.indx!, hasPurgeBucket: true } }],
-	};
-
-	test('turns the purge on in TOOL_POSITIONS when the bucket is fitted', async () => {
+	const generate = async (purgeBucket: 'none' | 'wipe' | 'purge-and-wipe') => {
+		const config: SerializedPrinterConfiguration = {
+			...base,
+			toolheads: [{ ...th, indx: { ...th.indx!, purgeBucket } }],
+		};
 		const files = await getFilesToWrite(await deserializePrinterConfiguration(config));
 		const printer = files.find((f) => f.fileName === 'printer.cfg')?.content ?? '';
 		const ratos = files.find((f) => f.fileName === 'RatOS.cfg')?.content ?? '';
 		const tp = sections(printer, 'gcode_macro TOOL_POSITIONS').flat();
-		expect(tp.find((l) => l.startsWith('variable_purge_enabled:'))).toMatch(/^variable_purge_enabled: True\b/);
-		expect(ratos).toContain('[include RatOS/indx/purge.cfg]');
+		const on = (name: string) => /^variable_\w+: True\b/.test(tp.find((l) => l.startsWith(`variable_${name}:`)) ?? '');
+		return { ratos, purge: on('purge_enabled'), wipe: on('wipe_enabled') };
+	};
+
+	test('wipes only with a brush (for a prime tower)', async () => {
+		const result = await generate('wipe');
+		expect(result).toMatchObject({ purge: false, wipe: true });
+		expect(result.ratos).toContain('[include RatOS/indx/purge.cfg]');
+	});
+
+	test('purges and wipes with a silicone block and brush', async () => {
+		expect(await generate('purge-and-wipe')).toMatchObject({ purge: true, wipe: true });
 	});
 });
 

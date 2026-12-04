@@ -51,7 +51,7 @@ describe('Bondtech INDX wizard', async () => {
 			dockSide: 'front',
 			hasScanner: true,
 			partCooling: 'radial',
-			hasPurgeBucket: false,
+			purgeBucket: 'none',
 		});
 		expect(ToolheadConfiguration.safeParse(result).success).toBe(true);
 	});
@@ -60,7 +60,7 @@ describe('Bondtech INDX wizard', async () => {
 		const result = applyIndxDefaults(
 			{
 				...indxToolhead,
-				indx: { toolCount: 4, dockSide: 'rear', hasScanner: false, partCooling: 'radial', hasPurgeBucket: true },
+				indx: { toolCount: 4, dockSide: 'rear', hasScanner: false, partCooling: 'radial', purgeBucket: 'wipe' },
 			},
 			lists,
 		);
@@ -69,7 +69,7 @@ describe('Bondtech INDX wizard', async () => {
 			dockSide: 'rear',
 			hasScanner: false,
 			partCooling: 'radial',
-			hasPurgeBucket: true,
+			purgeBucket: 'wipe',
 		});
 	});
 

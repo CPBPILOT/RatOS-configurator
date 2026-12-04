@@ -7,7 +7,7 @@ Klipper config for printers whose toolboard is the Bondtech INDX Smart Head. The
 | `hardware.cfg` | `[indx]`, `[neopixel indx]`, `[angle indx]`: the Smart Head hardware RatOS's toolboard sections don't cover |
 | `scanner.cfg` | The INDX Eddy Current Scanner, plus a `BED_MESH_CALIBRATE` wrapper that meshes with it by default |
 | `indx-tc-macros.cfg` | Bondtech's tool-change macros, unchanged except one marked block in `_CHANGE_TOOL_APPLY` that hands the pickup to `purge.cfg` when the purge is on |
-| `purge.cfg` | RatOS: optional purge bucket and brush after each tool pickup, and the macros that save their positions (`INDX_SET_PURGE_POSITION`, `INDX_SET_BRUSH_POSITION`, `INDX_PURGE_WIPE`, `INDX_PURGE_STATUS`) |
+| `purge.cfg` | RatOS: optional purge and/or wipe at a bucket after each tool pickup (`purge_enabled`, `wipe_enabled`), and the macros that save their positions (`INDX_SET_PURGE_POSITION`, `INDX_SET_BRUSH_POSITION`, `INDX_PURGE_WIPE`, `INDX_PURGE_STATUS`) |
 | `indx-cal.cfg` | Bondtech's calibration macros, **unchanged** |
 | `homing.cfg` | Bondtech's homing, with one change: their `[homing_override]` gcode is the `[ratos_homing]` gcode, because RatOS already replaces G28 |
 | `tool-positions.template` | Bondtech's `indx.cfg` up to its T0–T3 macros, plus RatOS's purge settings. The configurator fills it in for `printer.cfg`; Klipper doesn't include it |

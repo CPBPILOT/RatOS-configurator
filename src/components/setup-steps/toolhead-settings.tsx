@@ -277,10 +277,10 @@ export const ToolheadSettings: React.FC<ToolheadSettingsProps> = (props) => {
 						<div>
 							<Dropdown
 								label="Purge bucket"
-								help="A waste bucket, silicone purge block and brush on the frame. After every tool change the tool heats over the bucket, purges and wipes before it prints. Calibrate the positions after the docks."
+								help="A waste bucket on the frame. After every tool change the tool heats over the bucket and is wiped through a brush, and with a silicone block also purged, before it prints. Wipe only is for prints with a prime tower. Calibrate the positions after the docks."
 								options={indxPurgeBucketOptions}
-								value={indxPurgeBucketOptions.find((o) => o.id === (indx.hasPurgeBucket ? 'yes' : 'no'))}
-								onSelect={(o) => setIndx({ hasPurgeBucket: o.id === 'yes' })}
+								value={indxPurgeBucketOptions.find((o) => o.id === indx.purgeBucket)}
+								onSelect={(o) => setIndx({ purgeBucket: o.id })}
 							/>
 						</div>
 					</CardContent>
