@@ -15,6 +15,7 @@ import { PrinterState } from '@/recoil/printer';
 import { moonrakerWriteEffect } from '@/components/sync-with-moonraker';
 import { getLogger } from '@/app/_helpers/logger';
 import { serializePartialToolheadConfiguration } from '@/utils/serialization';
+import { ToolheadHelper } from '@/helpers/toolhead';
 
 export const isAxisValidForTool = (axis: PrinterAxis, tool: ToolNumber) => {
 	if (axis === PrinterAxis.dual_carriage && tool === 1) {
@@ -26,24 +27,42 @@ export const isAxisValidForTool = (axis: PrinterAxis, tool: ToolNumber) => {
 	return false;
 };
 
+/**
+ * The selected printer's default toolhead for a tool number (null when the printer has no such tool).
+ * RatOS INDX Edition: the toolhead state falls back to this when nothing usable is saved, so a lost or
+ * unreadable toolhead doesn't leave the wizard without one (its toolboard and hardware steps vanish
+ * and Hardware Selection can never be completed).
+ */
+const PrinterDefaultToolheadState = selectorFamily<
+	(ToolheadConfiguration<any> & { toolNumber: ToolNumber }) | null,
+	ToolNumber
+>({
+	key: 'PrinterDefaultToolhead',
+	get:
+		(param) =>
+		({ get }) => {
+			const printer = get(PrinterState);
+			const th = printer?.defaults.toolheads.find((t) => new ToolheadHelper(t).getTool() === param);
+			return th == null ? null : { ...th, toolNumber: param };
+		},
+});
+
 export const PrinterToolheadState = atomFamily<
 	(ToolheadConfiguration<any> & { toolNumber: ToolNumber }) | null,
 	ToolNumber
 >({
 	key: 'PrinterToolhead',
-	default: null,
+	default: PrinterDefaultToolheadState,
 	effects: (param) => [
 		moonrakerWriteEffect(),
 		syncEffect({
 			read: async ({
 				read,
-			}: ReadAtomInterface): Promise<(ToolheadConfiguration<any> & { toolNumber: ToolNumber }) | null> => {
+			}: ReadAtomInterface): Promise<(ToolheadConfiguration<any> & { toolNumber: ToolNumber }) | DefaultValue> => {
 				const state = await read(PrinterToolheadState(param).key);
-				if (typeof state !== 'object') {
-					return null;
-				}
-				if (state == null) {
-					return null;
+				// Nothing saved: use the printer's default toolhead
+				if (state == null || state instanceof DefaultValue || typeof state !== 'object') {
+					return new DefaultValue();
 				}
 				const { toolNumber: tNum, ...printerToolheadState } = state as ToolheadConfiguration<any> & {
 					toolNumber: ToolNumber;
@@ -99,10 +118,10 @@ export const PrinterToolheadState = atomFamily<
 							printerToolheadState,
 						);
 					}
-					// If all else fails, return null
-					return null;
+					// If all else fails, fall back to the printer's default toolhead
+					return new DefaultValue();
 				}
-				return null;
+				return new DefaultValue();
 			},
 			write: ({ write }: WriteAtomInterface, newValue) => {
 				// Serialize the toolhead configuration before storing it
