@@ -37,6 +37,7 @@ import {
 	VAOCControlPoints,
 } from '@/server/helpers/config-generation/ratrig-vaoc';
 import { renderTemplateAsync } from '@/templates/template-api';
+import { INDX_HARDWARE, isIndxToolboard } from '@/data/indx';
 import {
 	renderIndxIncludes,
 	renderIndxMeshSection,
@@ -104,6 +105,17 @@ export const constructKlipperConfigUtils = async (config: PrinterConfiguration) 
 		},
 		isExtruderToolheadAxis(axis: PrinterAxis | ToolOrAxis): axis is ToolOrAxis {
 			return toolheads.some((th) => th.getExtruderAxis() === axis);
+		},
+		/**
+		 * The microsteps to render for a rail. A Bondtech INDX extruder always gets Bondtech's value, whatever
+		 * the saved rail says: a rail saved before the INDX was picked keeps its old microstepping.
+		 */
+		getRailMicrostepping(rail: Zod.infer<typeof PrinterRail>): number {
+			const isExtruder = rail.axis === PrinterAxis.extruder || rail.axis === PrinterAxis.extruder1;
+			if (isExtruder && isIndxToolboard(this.getToolhead(rail.axis as ToolOrAxis)?.getToolboard())) {
+				return INDX_HARDWARE.extruderMicrostepping;
+			}
+			return rail.microstepping;
 		},
 		getToolhead: (toolOrAxis: ToolOrAxis) => {
 			const th =
@@ -544,7 +556,7 @@ export const constructKlipperConfigHelpers = async (
 				`step_pin: ${utils.getRailPinValue(rail.axis, '_step_pin')}`,
 				`dir_pin: ${utils.getRailPinValue(rail.axis, '_dir_pin')}`,
 				`enable_pin: !${utils.getRailPinValue(rail.axis, '_enable_pin')}`,
-				`microsteps: ${rail.microstepping}`,
+				`microsteps: ${utils.getRailMicrostepping(rail)}`,
 				`full_steps_per_rotation: ${rail.stepper.fullStepsPerRotation}`,
 			);
 			if (rail.axis === PrinterAxis.extruder || rail.axis === PrinterAxis.extruder1) {
@@ -713,7 +725,7 @@ export const constructKlipperConfigHelpers = async (
 			section.push(
 				`[${utils.getAxisDriverSectionName(rail.axis)}]`,
 				`stealthchop_threshold: ${config.stealthchop ? '9999999' : config.standstillStealth ? '1' : '0'}`,
-				`interpolate: ${rail.microstepping < 64 || config.stealthchop ? 'True' : 'False'}`,
+				`interpolate: ${utils.getRailMicrostepping(rail) < 64 || config.stealthchop ? 'True' : 'False'}`,
 			);
 			if (rail.driver.protocol === 'UART') {
 				// Render optional motor slot pins

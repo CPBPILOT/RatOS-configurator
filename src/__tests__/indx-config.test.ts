@@ -228,6 +228,24 @@ describe('Bondtech INDX extruder driver', async () => {
 			]),
 		);
 	});
+
+	test("uses Bondtech's 32 microsteps even when the saved extruder rail has another value", async () => {
+		// A rail saved before the INDX was picked keeps its old microstepping (64 on a V-Core 3)
+		const config = await deserializePrinterConfiguration({
+			...base,
+			rails: base.rails.map((r) => (r.axis === 'extruder' ? { ...r, microstepping: 64 } : r)),
+		});
+		const files = await getFilesToWrite(config);
+		const ratos = files.find((f) => f.fileName === 'RatOS.cfg')?.content ?? '';
+		const microsteps = sections(ratos, 'extruder')
+			.flat()
+			.filter((l) => l.startsWith('microsteps:'));
+		expect(microsteps.length).toBeGreaterThan(0);
+		expect(microsteps.at(-1)).toBe('microsteps: 32');
+		expect(sections(ratos, 'tmc2240 extruder').flat()).toContain('interpolate: True');
+		// The X rail keeps its own value
+		expect(sections(ratos, 'stepper_x').flat()).toContain('microsteps: 64');
+	});
 });
 
 describe('Bondtech INDX X endstop', async () => {
