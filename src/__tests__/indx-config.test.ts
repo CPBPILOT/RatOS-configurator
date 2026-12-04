@@ -174,3 +174,18 @@ describe('Bondtech INDX part cooling', async () => {
 		await expect(getFilesToWrite(config)).rejects.toThrow(/control board/);
 	});
 });
+
+describe('Bondtech INDX X endstop', async () => {
+	const base = await readSerializedConfig(fixture);
+
+	test('uses the INDX endstop connector, with the pull-up, for an X endstop on the head', async () => {
+		const th = base.toolheads[0];
+		const config = await deserializePrinterConfiguration({
+			...base,
+			toolheads: [{ ...th, xEndstop: 'endstop-toolboard' }],
+		});
+		const files = await getFilesToWrite(config);
+		const all = files.map((f) => f.content).join('\n');
+		expect(all).toContain('endstop_pin: ^toolboard_t0:PA9');
+	});
+});

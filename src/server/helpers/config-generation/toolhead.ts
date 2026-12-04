@@ -158,6 +158,10 @@ export class ToolheadGenerator<IsToolboard extends boolean> extends ToolheadHelp
 					);
 				}
 				pin = this.getPinPrefix() + this.toolboardPins.x_endstop_pin;
+				if (this.getToolboard()?.smartHead === 'bondtech-indx') {
+					// The INDX endstop connector has no pull-up of its own; Bondtech enables the MCU's
+					pin = '^' + pin;
+				}
 				break;
 			default:
 				throw new Error(`Unknown endstop type ${this.getXEndstop().id}`);
