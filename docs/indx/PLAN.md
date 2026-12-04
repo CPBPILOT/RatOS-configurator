@@ -266,7 +266,9 @@ For INDX Edition:
 - **Settings**, next to the dock positions in `TOOL_POSITIONS` (printer.cfg): enable/disable, bucket and brush XY, purge length and speed, wipe moves, Z height. Measured on the calibration page (Phase 6).
 - **Wizard:** a "Purge bucket and brush fitted" yes/no in the INDX section. When yes, the slicer wipe tower can be turned off (Phase 7 docs).
 - **Hardware (user):** a bucket, a silicone block and a brush mounted where the head reaches them without crossing the docks; silicone pads in the docks; optional dock cooling fan. None of this exists for the V-Core yet.
-- Open: location on a V-Core 3 with front docks; every tool change or only when the slicer asks.
+- **Decided 2026-12-04:** runs on **every tool change** (as Prusa's). Positions are **calibrated, not typed in**: jog the nozzle to the spot and run a save macro, like the camera position in `indx-cal.cfg` (`SAVE_VARIABLE cam_pos_x/y/z`). For example `INDX_SET_PURGE_POSITION` (purge point in the silicone block) and `INDX_SET_BRUSH_POSITION START|END` (wipe stroke), saved to `save_variables` so no `SAVE_CONFIG` or restart is needed; the calibration page (Phase 6) wraps them in a step.
+- Design notes: on a V-Core 3 the bed moves in Z and the head doesn't, so a bucket mounted to the frame like the docks is at a fixed height for the nozzle, whatever the print height. The purge travel must keep the Z hop until the nozzle is clear of the print, and the macro must wait for temperature at the bucket before purging. `_PICKUP_TOOL` currently does the Z restore itself (`RESTORE_Z`), so the purge has to go before that drop.
+- Open: where the bucket and brush go on the user's V-Core (somewhere reachable without crossing the front docks); the parts don't exist yet.
 
 ### Phase 6: Guided INDX calibration page (M–L)
 
