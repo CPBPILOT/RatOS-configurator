@@ -239,7 +239,7 @@ Done: picking the Bondtech INDX as the toolboard selects the smart head's hardwa
 
 Found on that run, still open:
 - **Y travel to front docks:** `[stepper_y] position_min` stays 0 while the dock placeholders are at Y −26. Needs the measured value (bring-up), then the wizard should ask for it with `clearance_y`.
-- **Extruder microsteps:** a saved extruder rail keeps 64; the wizard now sets Bondtech's 32 when the INDX is applied, but a rail saved before that must be set by hand.
+- ~~**Extruder microsteps:** a saved extruder rail keeps 64.~~ Fixed 2026-12-04: the generator always renders Bondtech's 32 microsteps for an INDX extruder, whatever the saved rail says (found again on the printer's first generated config).
 - **Start-print prime location:** RatOS's prime blob defaults to X max, Y min, the front edge, which is next to front docks. Check it clears the docks, or move it (`variable_nozzle_prime_start_x/y` in printer.cfg).
 - The image now builds the Pi host MCU firmware as `pi` so it carries a version (image commit `9b7c3d93`, built, not yet booted).
 
