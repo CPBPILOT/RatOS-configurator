@@ -85,6 +85,8 @@ describe('Bondtech INDX config generation', async () => {
 		const at = (s: string) => ratos.indexOf(s);
 		expect(at('[include RatOS/indx/homing.cfg]')).toBeGreaterThan(-1);
 		expect(at('[include RatOS/indx/scanner.cfg]')).toBeGreaterThan(-1);
+		// purge.cfg wraps Bondtech's pickup macros, so it follows them
+		expect(at('[include RatOS/indx/purge.cfg]')).toBeGreaterThan(at('[include RatOS/indx/indx-tc-macros.cfg]'));
 		for (const ratosInclude of ['[include RatOS/printers/v-core-3/macros.cfg]', '[include RatOS.cfg]']) {
 			if (at(ratosInclude) > -1) {
 				expect(at('[include RatOS/indx/indx-tc-macros.cfg]')).toBeGreaterThan(at(ratosInclude));
@@ -129,6 +131,8 @@ describe('Bondtech INDX config generation', async () => {
 		expect(v('docks_calibrated')).toBe('variable_docks_calibrated: False');
 		expect(v('t5_dock_y')).toMatch(/^variable_t5_dock_y: -26\b/);
 		expect(v('t6_x')).toBeUndefined();
+		expect(v('purge_enabled')).toBe('variable_purge_enabled: False');
+		expect(v('purge_length')).toBe('variable_purge_length: 10.0');
 		expect(ratos).not.toContain('[gcode_macro TOOL_POSITIONS]');
 	});
 
@@ -137,6 +141,24 @@ describe('Bondtech INDX config generation', async () => {
 		expect(fan).toHaveLength(1);
 		expect(fan[0]).toEqual(expect.arrayContaining(['pin: toolboard_t0:PA1', 'tachometer_pin: toolboard_t0:PA0']));
 		expect(sections(printer, 'fan')).toHaveLength(0);
+	});
+});
+
+describe('Bondtech INDX purge bucket', async () => {
+	const base = await readSerializedConfig(fixture);
+	const th = base.toolheads[0];
+	const config: SerializedPrinterConfiguration = {
+		...base,
+		toolheads: [{ ...th, indx: { ...th.indx!, hasPurgeBucket: true } }],
+	};
+
+	test('turns the purge on in TOOL_POSITIONS when the bucket is fitted', async () => {
+		const files = await getFilesToWrite(await deserializePrinterConfiguration(config));
+		const printer = files.find((f) => f.fileName === 'printer.cfg')?.content ?? '';
+		const ratos = files.find((f) => f.fileName === 'RatOS.cfg')?.content ?? '';
+		const tp = sections(printer, 'gcode_macro TOOL_POSITIONS').flat();
+		expect(tp.find((l) => l.startsWith('variable_purge_enabled:'))).toMatch(/^variable_purge_enabled: True\b/);
+		expect(ratos).toContain('[include RatOS/indx/purge.cfg]');
 	});
 });
 

@@ -19,6 +19,7 @@ import {
 	indxPartCoolingOptions,
 	indxRadialPartFanId,
 	indxScannerOptions,
+	indxPurgeBucketOptions,
 	isIndxToolboard,
 } from '@/data/indx';
 
@@ -271,6 +272,15 @@ export const ToolheadSettings: React.FC<ToolheadSettingsProps> = (props) => {
 								error={errors?.formErrors.join('\n') || undefined}
 								value={indxPartCoolingOptions.find((o) => o.id === indx.partCooling)}
 								onSelect={(o) => setIndx({ partCooling: o.id })}
+							/>
+						</div>
+						<div>
+							<Dropdown
+								label="Purge bucket"
+								help="A waste bucket, silicone purge block and brush on the frame. After every tool change the tool heats over the bucket, purges and wipes before it prints. Calibrate the positions after the docks."
+								options={indxPurgeBucketOptions}
+								value={indxPurgeBucketOptions.find((o) => o.id === (indx.hasPurgeBucket ? 'yes' : 'no'))}
+								onSelect={(o) => setIndx({ hasPurgeBucket: o.id === 'yes' })}
 							/>
 						</div>
 					</CardContent>

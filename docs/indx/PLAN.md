@@ -251,7 +251,20 @@ Found on that run, still open:
 - **Printable area:** compute the area every tool can reach, from the dock clearance (Bondtech says it costs up to 28.5 mm of Y) and the calibrated per-tool XY offsets. Generate the axis limits and mesh bounds from it, and show the bed size to enter in the slicer. Recompute after offset calibration (Phase 6).
 - Zod schemas, config generation, tests.
 
-### Phase 5b: Optional tool-change purge and wipe (M) — proposed 2026-12-04
+### Phase 5b: Optional tool-change purge and wipe (M) — implemented 2026-12-04, hardware pending
+
+*Implemented 2026-12-04* (`configuration/indx/purge.cfg`, see its header):
+- `_CHANGE_TOOL_APPLY` has one marked RatOS block: with `purge_enabled` and an incoming tool that heats (target > 0, not in `no_heat_tools`), the pickup runs `_INDX_PICKUP_PURGE` instead of `_PICKUP_TOOL`. Cold pickups (homing's T0 fetch, calibration) are unchanged.
+- `_INDX_PICKUP_PURGE` runs Bondtech's pickup steps, but the grab and its retry get no `RESTORE_Z`, so Z stays hopped. If the seat check fails, Z drops at the clearance line before `_PICKUP_SEAT_FAIL` pauses, so the paused position (and RESUME) is at print height as before. `_PICKUP_FINISH` gets `TARGET=0`; heating moves to the bucket.
+- Purge route: along `clearance_y` (a carriage position, corrected for the tool's Y offset) to the purge X, straight in Y to the purge point, `M109` there, purge `purge_length` at `purge_feedrate`, dwell, `wipe_passes` strokes between brush START and END, straight out in Y to `clearance_y`, then to the XY where the change began (clamped to the axis limits with the new offsets), and only there Z down. `SAVE/RESTORE_GCODE_STATE` keeps the slicer's E position and extrusion mode.
+- If the purge can't run (positions not saved or out of reach, target below `min_extrude_temp`), it prints why and does what the plain pickup does: Z down where it is, then `M109`. A print never stops because of the purge settings.
+- Positions: `INDX_SET_PURGE_POSITION`, `INDX_SET_BRUSH_POSITION POINT=START|END` (Klipper only takes `KEY=VALUE` arguments, so a bare `START` is rejected), saved as `purge_pos_x/y`, `brush_start_x/y`, `brush_end_x/y` in G-code coordinates of the tool on the head, so every tool's nozzle reaches the same spot. They warn if a point is on the dock side of `clearance_y` within 30 mm of a dock's X. `INDX_PURGE_WIPE [TEMP=]` tests it by hand (also with the purge off), `INDX_PURGE_STATUS` shows it.
+- Settings in `TOOL_POSITIONS` (printer.cfg): `purge_enabled`, `purge_length` 10 mm, `purge_feedrate` 180 mm/min, `purge_dwell` 0.5 s, `wipe_passes` 3, `wipe_feedrate` 6000. Wizard: "Purge bucket" in the INDX section sets `purge_enabled`; `purge.cfg` is always included, so a bucket fitted later needs only that variable.
+- Not handled: printers whose gantry moves in Z (the purge never moves Z); START_PRINT still uses the prime blob (`INDX_PURGE_WIPE` could replace it later).
+- Tests: generator tests (`indx-config.test.ts`) and a batch scenario (`indx-batch-test.sh`, `purge`): a change before positions are saved, saving them, a purged change, and `INDX_PURGE_WIPE`, each ending at the starting XY and Z.
+
+Original proposal:
+
 
 Bondtech's development kit doesn't purge (each tool has its own nozzle; a small slicer wipe tower is recommended). Prusa's CORE One INDX integration does, and its sequence is the model (Prusa video "Quick INDX Update – Nozzle Purge & Waste Solution", transcript from the user):
 1. pick up the tool;

@@ -16,6 +16,9 @@ export const renderIndxIncludes = (settings: IndxSettings): string => {
 		'[include RatOS/indx/hardware.cfg]',
 		settings.hasScanner ? '[include RatOS/indx/scanner.cfg]' : null,
 		'[include RatOS/indx/indx-tc-macros.cfg]',
+		// Always included: purge_enabled in TOOL_POSITIONS turns it on, so a bucket fitted later
+		// needs only that change
+		'[include RatOS/indx/purge.cfg]',
 		'[include RatOS/indx/indx-cal.cfg]',
 		'[include RatOS/indx/homing.cfg]',
 	];
@@ -117,6 +120,13 @@ export const renderIndxToolPositions = (settings: IndxSettings, size: { x: numbe
 		`${geometry.clearanceY}        # placeholder: measure, see above (${settings.dockSide} docks)`,
 	);
 	template = setVariable(template, 'docks_calibrated', 'False');
+	template = setVariable(
+		template,
+		'purge_enabled',
+		settings.hasPurgeBucket
+			? 'True        # purge bucket and brush fitted: save their positions (see above) before printing'
+			: 'False',
+	);
 	const lines = template.split('\n');
 	const first = lines.findIndex((l) => /^variable_t\d+_x:/.test(l));
 	const last = lines.length - 1 - [...lines].reverse().findIndex((l) => /^variable_t\d+_dock_y:/.test(l));

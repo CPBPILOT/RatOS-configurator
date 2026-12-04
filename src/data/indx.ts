@@ -30,6 +30,10 @@ export const indxDockSideOptions = [
 	{ id: 'front' as const, title: 'Front' },
 	{ id: 'rear' as const, title: 'Rear' },
 ];
+export const indxPurgeBucketOptions = [
+	{ id: 'no' as const, title: 'No purge bucket' },
+	{ id: 'yes' as const, title: 'Purge bucket and brush fitted' },
+];
 export const indxScannerOptions = [
 	{ id: 'yes' as const, title: 'INDX Eddy Current Scanner fitted' },
 	{ id: 'no' as const, title: 'No scanner' },

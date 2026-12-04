@@ -33,6 +33,9 @@ export const IndxSettings = z.object({
 	// Bondtech's part cooling options: dual 40x10 radial blowers on the Smart Head's fan port, or a
 	// remote CPAP blower wired to the control board (only the air hose goes to the Smart Head).
 	partCooling: z.enum(['radial', 'cpap']).default('radial'),
+	// A waste bucket, silicone purge block and brush on the frame: purge and wipe after every tool
+	// pickup (configuration/indx/purge.cfg). Positions are calibrated on the printer.
+	hasPurgeBucket: z.boolean().default(false),
 });
 export type IndxSettings = z.infer<typeof IndxSettings>;
 

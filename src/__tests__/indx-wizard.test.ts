@@ -46,16 +46,31 @@ describe('Bondtech INDX wizard', async () => {
 		expect(result.partFan.id).toBe('2pin-toolboard');
 		expect(result.xAccelerometer?.id).toBe('toolboard');
 		expect(result.yAccelerometer?.id).toBe('toolboard');
-		expect(result.indx).toEqual({ toolCount: 6, dockSide: 'front', hasScanner: true, partCooling: 'radial' });
+		expect(result.indx).toEqual({
+			toolCount: 6,
+			dockSide: 'front',
+			hasScanner: true,
+			partCooling: 'radial',
+			hasPurgeBucket: false,
+		});
 		expect(ToolheadConfiguration.safeParse(result).success).toBe(true);
 	});
 
 	test('keeps INDX settings already chosen', () => {
 		const result = applyIndxDefaults(
-			{ ...indxToolhead, indx: { toolCount: 4, dockSide: 'rear', hasScanner: false, partCooling: 'radial' } },
+			{
+				...indxToolhead,
+				indx: { toolCount: 4, dockSide: 'rear', hasScanner: false, partCooling: 'radial', hasPurgeBucket: true },
+			},
 			lists,
 		);
-		expect(result.indx).toEqual({ toolCount: 4, dockSide: 'rear', hasScanner: false, partCooling: 'radial' });
+		expect(result.indx).toEqual({
+			toolCount: 4,
+			dockSide: 'rear',
+			hasScanner: false,
+			partCooling: 'radial',
+			hasPurgeBucket: true,
+		});
 	});
 
 	test('keeps a CPAP blower on its control board header', () => {
