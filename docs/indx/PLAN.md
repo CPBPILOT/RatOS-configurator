@@ -231,9 +231,17 @@ Implemented per the design below (see `configuration/indx/README.md`). Verified 
 - **Hardware files** selectable in the wizard: `hotends/bondtech-indx.cfg`, `extruders/bondtech-indx-dx.cfg`, `z-probe/bondtech-indx-load-cell.cfg`.
 - **START_PRINT:** first pass relies on RatOS's existing flow plus INDX's homing and `T<n>` macros. Mesh with the scanner (`PROBE=scanner METHOD=rapid_scan`) through RatOS's bed-mesh hook. Revisit after the first print.
 
-### Phase 5: Wizard UI (L) — first part implemented 2026-12-03, not yet tried in a browser
+### Phase 5: Wizard UI (L) — first part implemented 2026-12-03, walked through on the printer 2026-12-04
 
 Done: picking the Bondtech INDX as the toolboard selects the smart head's hardware (`src/data/indx.ts`: hotend, `indx` sensor, DX extruder with 32 microsteps, load cell probe, INDX PCB fan port, on-board LIS2DW, default INDX settings). The toolhead step greys out the built-in parts, hides the hotend fan, and adds an "INDX tools & docks" section: tool count, dock side, scanner, part cooling (radial / CPAP, which also picks the fan header). Validation: INDX-only parts need the INDX toolboard. Still to do from the list below: `clearance_y`, non-printing tools, seat-check thresholds, and the printable-area calculation. The toolboard flash flow is covered by Phase 3's board definition.
+
+*Status 2026-12-04, first run on the alpha.2 Pi (V-Core 3 500, Octopus, INDX head not fitted yet).* The wizard runs end to end with the INDX picked on the toolboard step and **Skip** used past the INDX flash. Fixed along the way: Kalico-style imports in `check-version.py` (Octopus version check); INDX checks moved from the toolhead schema to generation time (they trapped the wizard); a warning when a board's firmware version can't be read; the toolhead falls back to the printer's default when none is saved (a lost toolhead made Hardware Selection impossible); non-awaiting async selectors made synchronous (picking the INDX redrew the page); the INDX endstop connector (PA9, with pull-up) usable as the X endstop; SPI drivers on a toolboard no longer take the control board motor slot's pins (the INDX TMC2240 had Octopus MOTOR2 pins). The generated config was reviewed against the user's saved wizard state. **The config has not been written to the printer yet** (the user confirms the setup after updating to deployment `0571f955` or later).
+
+Found on that run, still open:
+- **Y travel to front docks:** `[stepper_y] position_min` stays 0 while the dock placeholders are at Y −26. Needs the measured value (bring-up), then the wizard should ask for it with `clearance_y`.
+- **Extruder microsteps:** a saved extruder rail keeps 64; the wizard now sets Bondtech's 32 when the INDX is applied, but a rail saved before that must be set by hand.
+- **Start-print prime location:** RatOS's prime blob defaults to X max, Y min, the front edge, which is next to front docks. Check it clears the docks, or move it (`variable_nozzle_prime_start_x/y` in printer.cfg).
+- The image now builds the Pi host MCU firmware as `pi` so it carries a version (image commit `9b7c3d93`, built, not yet booted).
 
 
 - **Hardware Selection:** "Toolhead type: Conventional / Bondtech INDX". INDX locks the hotend, extruder, probe and toolboard.
@@ -242,6 +250,39 @@ Done: picking the Bondtech INDX as the toolboard selects the smart head's hardwa
 - **Part cooling:** "Dual 40×10 radial blowers" or "CPAP" (`indx.partCooling`). Radial auto-selects the INDX PCB fan port (`2pin-toolboard`, PA1, tachometer PA0). CPAP offers only control-board fan headers. *Backend done 2026-12-03:* schema, validation (radial must be on the INDX PCB, CPAP must be on the control board), the tachometer for radial, and a printer.cfg `[fan]` override for CPAP that steers to `min_power` (never `off_below`) and lists Bondtech's `INDX_FAN_CALIBRATE` steps. Phase 6's calibration page must run `INDX_FAN_CALIBRATE` for either type.
 - **Printable area:** compute the area every tool can reach, from the dock clearance (Bondtech says it costs up to 28.5 mm of Y) and the calibrated per-tool XY offsets. Generate the axis limits and mesh bounds from it, and show the bed size to enter in the slicer. Recompute after offset calibration (Phase 6).
 - Zod schemas, config generation, tests.
+
+### Phase 5b: Optional tool-change purge and wipe (M) — implemented 2026-12-04, hardware pending
+
+*Implemented 2026-12-04* (`configuration/indx/purge.cfg`, see its header):
+- **Two switches** in `TOOL_POSITIONS`: `purge_enabled` (purge into the silicone block) and `wipe_enabled` (wipe through the brush). Wipe only is for prints with a slicer prime tower: the tool heats over the brush, the ooze from docking and heating is wiped off, and the purge happens in the tower. Both: no prime tower needed. The tool heats at the first spot it goes to (the purge point, or the brush START when only wiping), and only the positions of what is switched on are needed.
+- `_CHANGE_TOOL_APPLY` has one marked RatOS block: with either switch on and an incoming tool that heats (target > 0, not in `no_heat_tools`), the pickup runs `_INDX_PICKUP_PURGE` instead of `_PICKUP_TOOL`. Cold pickups (homing's T0 fetch, calibration) are unchanged.
+- `_INDX_PICKUP_PURGE` runs Bondtech's pickup steps, but the grab and its retry get no `RESTORE_Z`, so Z stays hopped. If the seat check fails, Z drops at the clearance line before `_PICKUP_SEAT_FAIL` pauses, so the paused position (and RESUME) is at print height as before. `_PICKUP_FINISH` gets `TARGET=0`; heating moves to the bucket.
+- Purge route: along `clearance_y` (a carriage position, corrected for the tool's Y offset) to the purge X, straight in Y to the purge point, `M109` there, purge `purge_length` at `purge_feedrate`, dwell, `wipe_passes` strokes between brush START and END, straight out in Y to `clearance_y`, then to the XY where the change began (clamped to the axis limits with the new offsets), and only there Z down. `SAVE/RESTORE_GCODE_STATE` keeps the slicer's E position and extrusion mode.
+- If the purge can't run (positions not saved or out of reach, target below `min_extrude_temp`), it prints why and does what the plain pickup does: Z down where it is, then `M109`. A print never stops because of the purge settings.
+- Positions: `INDX_SET_PURGE_POSITION`, `INDX_SET_BRUSH_POSITION POINT=START|END` (Klipper only takes `KEY=VALUE` arguments, so a bare `START` is rejected), saved as `purge_pos_x/y`, `brush_start_x/y`, `brush_end_x/y` in G-code coordinates of the tool on the head, so every tool's nozzle reaches the same spot. They warn if a point is on the dock side of `clearance_y` within 30 mm of a dock's X. `INDX_PURGE_WIPE [TEMP=] [PURGE=0|1] [WIPE=0|1]` tests it by hand (defaults to the switches, or both when both are off), `INDX_PURGE_STATUS` shows it.
+- Settings in `TOOL_POSITIONS` (printer.cfg): `purge_enabled`, `wipe_enabled`, `purge_length` 10 mm, `purge_feedrate` 180 mm/min, `purge_dwell` 0.5 s, `wipe_passes` 3, `wipe_feedrate` 6000. Wizard: "Purge bucket" in the INDX section (None / Brush only: wipe, with a prime tower / Silicone block and brush: purge and wipe) sets the two switches; `purge.cfg` is always included, so a bucket fitted later needs only those variables.
+- Not handled: printers whose gantry moves in Z (the purge never moves Z); START_PRINT still uses the prime blob (`INDX_PURGE_WIPE` could replace it later).
+- Tests: generator tests (`indx-config.test.ts`) and two batch scenarios (`indx-batch-test.sh`). `purge`: a change before positions are saved, saving them, a purged and wiped change, and `INDX_PURGE_WIPE`. `wipe`: wipe only with just the brush saved. Each change ends at the starting XY and Z.
+
+Original proposal:
+
+
+Bondtech's development kit doesn't purge (each tool has its own nozzle; a small slicer wipe tower is recommended). Prusa's CORE One INDX integration does, and its sequence is the model (Prusa video "Quick INDX Update – Nozzle Purge & Waste Solution", transcript from the user):
+1. pick up the tool;
+2. move to the waste bucket, heat to printing temperature there, and wipe off any ooze from docking;
+3. purge into the front of a V-shaped silicone block, so pressure builds up in the nozzle;
+4. pass through the brush behind it, which knocks the purge off into the bucket;
+5. print;
+6. on park, the nozzle sits on a silicone pad in the dock, which holds pressure and stops passive leaking while it cools. A side fan speeds up the cooling of the docked tools.
+
+For INDX Edition:
+- **Macro:** an optional step in `_CHANGE_TOOL_APPLY` between `_PICKUP_TOOL` and the Z restore: move to the bucket, heat there (the pickup already starts heating), purge a set length at a set speed, then wipe across the brush and return. Also usable at print start in place of the prime blob.
+- **Settings**, next to the dock positions in `TOOL_POSITIONS` (printer.cfg): enable/disable, bucket and brush XY, purge length and speed, wipe moves, Z height. Measured on the calibration page (Phase 6).
+- **Wizard:** a "Purge bucket and brush fitted" yes/no in the INDX section. When yes, the slicer wipe tower can be turned off (Phase 7 docs).
+- **Hardware (user):** a bucket, a silicone block and a brush mounted where the head reaches them without crossing the docks; silicone pads in the docks; optional dock cooling fan. None of this exists for the V-Core yet.
+- **Decided 2026-12-04:** runs on **every tool change** (as Prusa's). Positions are **calibrated, not typed in**: jog the nozzle to the spot and run a save macro, like the camera position in `indx-cal.cfg` (`SAVE_VARIABLE cam_pos_x/y/z`). For example `INDX_SET_PURGE_POSITION` (purge point in the silicone block) and `INDX_SET_BRUSH_POSITION START|END` (wipe stroke), saved to `save_variables` so no `SAVE_CONFIG` or restart is needed; the calibration page (Phase 6) wraps them in a step.
+- Design notes: on a V-Core 3 the bed moves in Z and the head doesn't, so a bucket mounted to the frame like the docks is at a fixed height for the nozzle, whatever the print height. The purge travel must keep the Z hop until the nozzle is clear of the print, and the macro must wait for temperature at the bucket before purging. `_PICKUP_TOOL` currently does the Z restore itself (`RESTORE_Z`), so the purge has to go before that drop.
+- Open: where the bucket and brush go on the user's V-Core (somewhere reachable without crossing the front docks); the parts don't exist yet.
 
 ### Phase 6: Guided INDX calibration page (M–L)
 
@@ -300,6 +341,6 @@ OrcaSlicer/PrusaSlicer start and tool-change G-code (`START_PRINT INITIAL_TOOL=�
 |---|---|---|
 | `RatOS-configurator` | origin = CPBPILOT, upstream = Rat-OS | `indx/v2.1.x` |
 | `klipper` | origin = CPBPILOT, kalico = KalicoCrew, mainline = Klipper3d, ratos = Rat-OS | `indx/v2.1.x` |
-| `RatOS` | origin = CPBPILOT, upstream = Rat-OS | `V2.1.x` |
+| `RatOS` | origin = CPBPILOT, upstream = Rat-OS | `indx/v2.1.x` |
 | `INDX` | origin = CPBPILOT, upstream = BondtechAB | `main` |
 | `indx_klipper` | BondtechAB | reference only (not needed with Kalico) |

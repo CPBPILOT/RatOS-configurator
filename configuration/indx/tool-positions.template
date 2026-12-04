@@ -206,6 +206,36 @@ variable_t3_dock_y: -26
 #                  Example for a pen in dock 3:  variable_no_heat_tools: [3]
 variable_no_heat_tools: []
 
+# ── Purge bucket and brush (RatOS INDX Edition, configuration/indx/purge.cfg) ─
+#  After every tool pickup that heats the tool, the head keeps the Z hop, goes
+#  to the waste bucket, heats the tool there, then purges and/or wipes, returns
+#  to where the tool change began and drops Z there.
+#
+#  purge_enabled  = purge into the silicone block. Write True or False, capitalised.
+#  wipe_enabled   = wipe through the brush. Write True or False, capitalised.
+#                   Wipe only: use with a slicer prime tower. The tool heats
+#                   over the brush and what oozed while docked and heating is
+#                   wiped off; the purge happens in the tower.
+#                   Both: purge and wipe here, so the prime tower can be off.
+#
+#  The positions are not set here: jog a tool's nozzle to each spot and run
+#  INDX_SET_PURGE_POSITION (for the purge) and INDX_SET_BRUSH_POSITION
+#  POINT=START / POINT=END (for the wipe). INDX_PURGE_WIPE TEMP=<C> tests it,
+#  INDX_PURGE_STATUS shows it.
+#
+#  purge_length   = filament pushed through at the bucket (mm)
+#  purge_feedrate = filament speed for the purge (mm/min; 180 = 3 mm/s)
+#  purge_dwell    = seconds to wait after the purge, before the wipe
+#  wipe_passes    = strokes through the brush (odd: ends at the END point)
+#  wipe_feedrate  = speed of the wipe strokes (mm/min)
+variable_purge_enabled: False
+variable_wipe_enabled: False
+variable_purge_length: 10.0
+variable_purge_feedrate: 180
+variable_purge_dwell: 0.5
+variable_wipe_passes: 3
+variable_wipe_feedrate: 6000
+
 # ── Assembled at startup from the variables above — do not edit ──────────────
 variable_tools: []
 
