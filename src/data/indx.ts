@@ -82,3 +82,71 @@ export const applyIndxDefaults = <T extends ToolheadConfiguration<any>>(th: T, l
 	}
 	return result;
 };
+
+/**
+ * Problems with a toolhead's INDX-related hardware, as messages (empty when fine). Checked when
+ * the config is generated rather than in the toolhead schema: the wizard validates toolheads on
+ * the server for every board and option list, and a schema error there would block the very
+ * step that fixes it (eg the toolboard list, after switching away from the INDX).
+ */
+export const getIndxConfigurationErrors = (th: ToolheadConfiguration<any>): string[] => {
+	const errors: string[] = [];
+	const toolCommand = `T${th.toolNumber ?? 0}`;
+	if (!isIndxToolboard(th.toolboard)) {
+		const indxParts = [
+			th.hotend.id === INDX_HARDWARE.hotend ? 'hotend' : null,
+			th.thermistor === INDX_HARDWARE.thermistor ? 'temperature sensor' : null,
+			th.extruder.id === INDX_HARDWARE.extruder ? 'extruder' : null,
+			th.probe?.id === INDX_HARDWARE.probe ? 'load cell probe' : null,
+		].filter((p) => p != null);
+		if (indxParts.length > 0) {
+			errors.push(
+				`${toolCommand}: the Bondtech INDX ${indxParts.join(', ')} only work with the Bondtech INDX toolboard. Select the INDX as the toolboard, or pick other hardware.`,
+			);
+		}
+		return errors;
+	}
+	const indx = IndxSettings.parse(th.indx ?? {});
+	if (indx.partCooling === 'radial' && th.partFan.id !== indxRadialPartFanId) {
+		errors.push(
+			`${toolCommand}: Bondtech INDX radial part cooling blowers connect to the fan port on the INDX PCB. Select "Dual 40×10 radial blowers" again under Part cooling.`,
+		);
+	}
+	if (indx.partCooling === 'cpap' && th.partFan.id.endsWith('-toolboard')) {
+		errors.push(
+			`${toolCommand}: a CPAP blower for the Bondtech INDX connects to the control board, not the INDX PCB. Pick a control board header for the CPAP blower.`,
+		);
+	}
+	return errors;
+};
+
+/**
+ * The toolhead with the INDX-only hardware replaced by the printer's defaults (`defaults` is the
+ * printer definition's default toolhead). Called when the INDX stops being the toolboard.
+ */
+export const removeIndxHardware = <T extends ToolheadConfiguration<any>>(
+	th: T,
+	defaults: ToolheadConfiguration<any> | null | undefined,
+): T => {
+	const result: T = { ...th, indx: undefined };
+	if (defaults == null) {
+		return result;
+	}
+	if (th.hotend.id === INDX_HARDWARE.hotend || th.thermistor === INDX_HARDWARE.thermistor) {
+		result.hotend = defaults.hotend;
+		result.thermistor = defaults.thermistor;
+	}
+	if (th.extruder.id === INDX_HARDWARE.extruder) {
+		result.extruder = defaults.extruder;
+	}
+	if (th.probe?.id === INDX_HARDWARE.probe) {
+		result.probe = defaults.probe;
+	}
+	if (th.xAccelerometer?.id === 'toolboard') {
+		result.xAccelerometer = defaults.xAccelerometer;
+	}
+	if (th.yAccelerometer?.id === 'toolboard') {
+		result.yAccelerometer = defaults.yAccelerometer;
+	}
+	return result;
+};

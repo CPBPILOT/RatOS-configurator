@@ -6,16 +6,30 @@
 # This file may be distributed under the terms of the GNU GPLv3 license.
 import sys
 import os
+import types
 KLIPPER_DIR = os.path.abspath(os.environ['KLIPPER_DIR'])
-sys.path.append(os.path.join(KLIPPER_DIR, "klippy"))
 import argparse
 import logging
 import time
 import traceback
-import reactor
-import serialhdl
-import clocksync
-import mcu
+try:
+    # Kalico (RatOS INDX Edition): klippy is a package with relative imports,
+    # imported the way Kalico's own scripts do (scripts/spi_flash/spi_flash.py)
+    sys.path.insert(0, KLIPPER_DIR)
+    from klippy import reactor, serialhdl, clocksync
+    try:
+        from klippy.extras import danger_options
+        if danger_options.DANGER_OPTIONS is None:
+            # serialhdl reads this when logging unexpected messages; no printer config here
+            danger_options.DANGER_OPTIONS = types.SimpleNamespace(log_serial_reader_warnings=False)
+    except ImportError:
+        pass
+except ImportError:
+    # Mainline Klipper: plain modules in klippy/
+    sys.path.append(os.path.join(KLIPPER_DIR, "klippy"))
+    import reactor
+    import serialhdl
+    import clocksync
 
 ###########################################################
 #
@@ -50,6 +64,24 @@ GET_CFG_RESPONSES = ( # Supported responses (sorted by newer revisions first).
     "config is_config=%c crc=%u is_shutdown=%c move_count=%hu", # d4aee4f
     "config is_config=%c crc=%u move_count=%hu is_shutdown=%c"  # Original
 )
+
+# Query command wrapper on a bare serial connection. klippy's mcu.CommandQueryWrapper
+# needs a full printer object on Kalico; this is the one Kalico's spi_flash.py uses.
+class CommandQueryWrapper:
+    def __init__(self, serial, msgformat, respformat, oid=None):
+        self._serial = serial
+        self._cmd = serial.get_msgparser().lookup_command(msgformat)
+        serial.get_msgparser().lookup_command(respformat)
+        self._response = respformat.split()[0]
+        self._oid = oid
+        self._cmd_queue = serial.get_default_command_queue()
+
+    def send(self, data=(), minclock=0, reqclock=0, retry=True):
+        cmds = [self._cmd.encode(data)]
+        xh = serialhdl.SerialRetryCommand(
+            self._serial, self._response, self._oid)
+        reqclock = max(minclock, reqclock)
+        return xh.get_response(cmds, self._cmd_queue, minclock, reqclock, retry)
 
 class VersionCheckError(Exception):
     pass
@@ -130,7 +162,7 @@ class MCUConnection:
         # Iterate through backwards compatible response strings
         for response in GET_CFG_RESPONSES:
             try:
-                get_cfg_cmd = mcu.CommandQueryWrapper(
+                get_cfg_cmd = CommandQueryWrapper(
                     self._serial, GET_CFG_CMD, response)
                 break
             except Exception as err:

@@ -164,13 +164,13 @@ describe('Bondtech INDX part cooling', async () => {
 		expect(override).not.toMatch(/^off_below:/m);
 	});
 
-	test('rejects radial blowers that are not on the INDX PCB', async () => {
-		await expect(deserializePrinterConfiguration(withCooling('radial', '2pin'))).rejects.toThrow(/INDX PCB/);
+	test('refuses to generate radial blowers that are not on the INDX PCB', async () => {
+		const config = await deserializePrinterConfiguration(withCooling('radial', '2pin'));
+		await expect(getFilesToWrite(config)).rejects.toThrow(/INDX PCB/);
 	});
 
-	test('rejects a CPAP blower on the INDX PCB', async () => {
-		await expect(deserializePrinterConfiguration(withCooling('cpap', '2pin-toolboard'))).rejects.toThrow(
-			/control board/,
-		);
+	test('refuses to generate a CPAP blower on the INDX PCB', async () => {
+		const config = await deserializePrinterConfiguration(withCooling('cpap', '2pin-toolboard'));
+		await expect(getFilesToWrite(config)).rejects.toThrow(/control board/);
 	});
 });

@@ -4,7 +4,7 @@ import { ToolheadHelper } from '@/helpers/toolhead';
 import { deserializeStepper, serializePartialToolheadConfiguration } from '@/utils/serialization';
 import { useRecoilCallback, useRecoilValue } from 'recoil';
 import { useMemo, useRef, useState } from 'react';
-import { ControlboardState, PrinterRailState } from '@/recoil/printer';
+import { ControlboardState, PrinterRailState, PrinterState } from '@/recoil/printer';
 import { PrinterAxis } from '@/zods/motion';
 import { LoadablePrinterToolheadsState, PrinterToolheadState, PrinterToolheadsState } from '@/recoil/toolhead';
 import { BaseToolheadConfiguration, ToolheadConfiguration, ToolNumber, ToolOrAxis } from '@/zods/toolhead';
@@ -12,7 +12,7 @@ import { defaultXEndstop } from '@/data/endstops';
 import { hotendFanOptions, partFanOptions } from '@/data/fans';
 import { trpcClient } from '@/helpers/trpc';
 import { FilamentSensorSchemas } from '@/zods/hardware';
-import { applyIndxDefaults, INDX_HARDWARE, isIndxToolboard } from '@/data/indx';
+import { applyIndxDefaults, INDX_HARDWARE, isIndxToolboard, removeIndxHardware } from '@/data/indx';
 
 export const useToolhead = (toolOrAxis: ToolOrAxis | PrinterAxis | undefined) => {
 	const toolheadConfigs = useRecoilValue(PrinterToolheadsState);
@@ -82,7 +82,12 @@ export const useToolheadConfiguration = <T extends boolean = true>(
 					th = applyIndxDefaults(th, { hotends, extruders, probes });
 					indxApplied = true;
 				} else if (!isIndxToolboard(th.toolboard) && isIndxToolboard(current.getToolboard())) {
-					th = { ...th, indx: undefined };
+					// Back to the printer's default hotend, extruder and probe
+					const printer = await snapshot.getPromise(PrinterState);
+					const defaults =
+						printer?.defaults.toolheads.find((d) => d.toolNumber === current.getTool()) ??
+						printer?.defaults.toolheads[0];
+					th = removeIndxHardware(th, defaults);
 				}
 				if (th.extruder.id != current.getExtruder().id) {
 					if (th.extruder.stepper != null) {

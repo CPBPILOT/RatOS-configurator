@@ -85,29 +85,6 @@ export const ToolheadConfiguration = BaseToolheadConfiguration.refine(
 			data.toolboard !== null ||
 			!['2pin-toolboard', '4pin-toolboard', '4pin-dedicated-toolboard'].includes(data.partFan.id),
 		'Cannot use toolboard part cooling fan without a toolboard',
-	)
-	.refine(
-		(data) =>
-			data.toolboard?.smartHead !== 'bondtech-indx' ||
-			(data.indx?.partCooling ?? 'radial') !== 'radial' ||
-			data.partFan.id === '2pin-toolboard',
-		'Bondtech INDX radial part cooling fans connect to the fan port on the INDX PCB (Input Voltage PWM on the Bondtech INDX)',
-	)
-	.refine(
-		(data) =>
-			data.toolboard?.smartHead !== 'bondtech-indx' ||
-			data.indx?.partCooling !== 'cpap' ||
-			!['2pin-toolboard', '4pin-toolboard', '4pin-dedicated-toolboard'].includes(data.partFan.id),
-		'A CPAP blower for the Bondtech INDX connects to the control board, not the INDX PCB',
-	)
-	.refine(
-		(data) =>
-			data.toolboard?.smartHead === 'bondtech-indx' ||
-			(data.hotend.id !== 'bondtech-indx' &&
-				data.thermistor !== 'indx' &&
-				data.extruder.id !== 'bondtech-indx-dx' &&
-				data.probe?.id !== 'bondtech-indx-load-cell'),
-		'The Bondtech INDX hotend, temperature sensor, extruder and load cell only work with the Bondtech INDX toolboard',
 	);
 
 export const PartialToolheadConfiguration = BaseToolheadConfiguration.partial().optional();

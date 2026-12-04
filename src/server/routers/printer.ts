@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { getIndxConfigurationErrors } from '@/data/indx';
 import { getLogger } from '@/server/helpers/logger';
 
 import {
@@ -500,6 +501,10 @@ export const getFilesToWrite = async (
 	config: PrinterConfiguration,
 	overwriteFiles?: string[],
 ): Promise<FilesToWrite> => {
+	const indxErrors = config.toolheads.flatMap((th) => getIndxConfigurationErrors(th));
+	if (indxErrors.length > 0) {
+		throw new Error(indxErrors.join('\n'));
+	}
 	const utils = await constructKlipperConfigUtils(config);
 	const extrasGenerator = constructKlipperConfigExtrasGenerator(config, utils, overwriteFiles);
 	const helper = await constructKlipperConfigHelpers(config, extrasGenerator, utils);

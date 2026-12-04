@@ -1,8 +1,13 @@
 // RatOS INDX Edition: wizard behaviour for the Bondtech INDX smart head (docs/indx/PLAN.md, Phase 5).
 import { describe, expect, test } from 'vitest';
 import path from 'path';
-import { deserializePrinterConfiguration, parseDirectory, readSerializedConfig } from '@/server/routers/printer';
-import { applyIndxDefaults, INDX_HARDWARE } from '@/data/indx';
+import {
+	deserializePrinterConfiguration,
+	getFilesToWrite,
+	parseDirectory,
+	readSerializedConfig,
+} from '@/server/routers/printer';
+import { applyIndxDefaults, getIndxConfigurationErrors, INDX_HARDWARE, removeIndxHardware } from '@/data/indx';
 import { partFanOptions } from '@/data/fans';
 import { Extruder, Hotend, Probe } from '@/zods/hardware';
 import { ToolheadConfiguration } from '@/zods/toolhead';
@@ -62,13 +67,35 @@ describe('Bondtech INDX wizard', async () => {
 		expect(result.partFan.id).toBe('2pin');
 	});
 
-	test('rejects the INDX hotend, extruder and load cell without the INDX toolboard', async () => {
+	test('refuses to generate the INDX hardware without the INDX toolboard, but still loads it', async () => {
+		// Loading must work (the wizard lists boards with this toolhead while it is being fixed)
 		const th = base.toolheads[0];
-		await expect(
-			deserializePrinterConfiguration({
-				...base,
-				toolheads: [{ ...th, toolboard: BoardID.parse('btt-ebb36-12'), indx: undefined }],
-			}),
-		).rejects.toThrow(/only work with the Bondtech INDX toolboard/);
+		const config = await deserializePrinterConfiguration({
+			...base,
+			toolheads: [{ ...th, toolboard: BoardID.parse('btt-ebb36-12'), indx: undefined }],
+		});
+		await expect(getFilesToWrite(config)).rejects.toThrow(/only work with the Bondtech INDX toolboard/);
+	});
+
+	test('restores the default hardware when the INDX stops being the toolboard', () => {
+		const defaults = {
+			...indxToolhead,
+			toolboard: null,
+			hotend: lists.hotends.find((h) => h.id === 'dragonfly')!,
+			thermistor: 'ATC Semitec 104GT-2',
+			extruder: lists.extruders.find((e) => e.id === 'bmg')!,
+			probe: undefined,
+			xAccelerometer: undefined,
+			yAccelerometer: undefined,
+			indx: undefined,
+		} as ToolheadConfiguration<any>;
+		const result = removeIndxHardware({ ...indxToolhead, toolboard: null }, defaults);
+		expect(result.hotend.id).toBe('dragonfly');
+		expect(result.thermistor).toBe('ATC Semitec 104GT-2');
+		expect(result.extruder.id).toBe('bmg');
+		expect(result.probe).toBeUndefined();
+		expect(result.xAccelerometer).toBeUndefined();
+		expect(result.indx).toBeUndefined();
+		expect(getIndxConfigurationErrors(result)).toEqual([]);
 	});
 });
