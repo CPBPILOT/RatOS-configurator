@@ -231,9 +231,17 @@ Implemented per the design below (see `configuration/indx/README.md`). Verified 
 - **Hardware files** selectable in the wizard: `hotends/bondtech-indx.cfg`, `extruders/bondtech-indx-dx.cfg`, `z-probe/bondtech-indx-load-cell.cfg`.
 - **START_PRINT:** first pass relies on RatOS's existing flow plus INDX's homing and `T<n>` macros. Mesh with the scanner (`PROBE=scanner METHOD=rapid_scan`) through RatOS's bed-mesh hook. Revisit after the first print.
 
-### Phase 5: Wizard UI (L) — first part implemented 2026-12-03, not yet tried in a browser
+### Phase 5: Wizard UI (L) — first part implemented 2026-12-03, walked through on the printer 2026-12-04
 
 Done: picking the Bondtech INDX as the toolboard selects the smart head's hardware (`src/data/indx.ts`: hotend, `indx` sensor, DX extruder with 32 microsteps, load cell probe, INDX PCB fan port, on-board LIS2DW, default INDX settings). The toolhead step greys out the built-in parts, hides the hotend fan, and adds an "INDX tools & docks" section: tool count, dock side, scanner, part cooling (radial / CPAP, which also picks the fan header). Validation: INDX-only parts need the INDX toolboard. Still to do from the list below: `clearance_y`, non-printing tools, seat-check thresholds, and the printable-area calculation. The toolboard flash flow is covered by Phase 3's board definition.
+
+*Status 2026-12-04, first run on the alpha.2 Pi (V-Core 3 500, Octopus, INDX head not fitted yet).* The wizard runs end to end with the INDX picked on the toolboard step and **Skip** used past the INDX flash. Fixed along the way: Kalico-style imports in `check-version.py` (Octopus version check); INDX checks moved from the toolhead schema to generation time (they trapped the wizard); a warning when a board's firmware version can't be read; the toolhead falls back to the printer's default when none is saved (a lost toolhead made Hardware Selection impossible); non-awaiting async selectors made synchronous (picking the INDX redrew the page); the INDX endstop connector (PA9, with pull-up) usable as the X endstop; SPI drivers on a toolboard no longer take the control board motor slot's pins (the INDX TMC2240 had Octopus MOTOR2 pins). The generated config was reviewed against the user's saved wizard state. **The config has not been written to the printer yet** (the user confirms the setup after updating to deployment `0571f955` or later).
+
+Found on that run, still open:
+- **Y travel to front docks:** `[stepper_y] position_min` stays 0 while the dock placeholders are at Y −26. Needs the measured value (bring-up), then the wizard should ask for it with `clearance_y`.
+- **Extruder microsteps:** a saved extruder rail keeps 64; the wizard now sets Bondtech's 32 when the INDX is applied, but a rail saved before that must be set by hand.
+- **Start-print prime location:** RatOS's prime blob defaults to X max, Y min, the front edge, which is next to front docks. Check it clears the docks, or move it (`variable_nozzle_prime_start_x/y` in printer.cfg).
+- The image now builds the Pi host MCU firmware as `pi` so it carries a version (image commit `9b7c3d93`, built, not yet booted).
 
 
 - **Hardware Selection:** "Toolhead type: Conventional / Bondtech INDX". INDX locks the hotend, extruder, probe and toolboard.
@@ -300,6 +308,6 @@ OrcaSlicer/PrusaSlicer start and tool-change G-code (`START_PRINT INITIAL_TOOL=�
 |---|---|---|
 | `RatOS-configurator` | origin = CPBPILOT, upstream = Rat-OS | `indx/v2.1.x` |
 | `klipper` | origin = CPBPILOT, kalico = KalicoCrew, mainline = Klipper3d, ratos = Rat-OS | `indx/v2.1.x` |
-| `RatOS` | origin = CPBPILOT, upstream = Rat-OS | `V2.1.x` |
+| `RatOS` | origin = CPBPILOT, upstream = Rat-OS | `indx/v2.1.x` |
 | `INDX` | origin = CPBPILOT, upstream = BondtechAB | `main` |
 | `indx_klipper` | BondtechAB | reference only (not needed with Kalico) |
