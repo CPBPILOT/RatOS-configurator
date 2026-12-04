@@ -733,7 +733,11 @@ export const constructKlipperConfigHelpers = async (
 				}
 			}
 			if (rail.driver.protocol === 'SPI') {
-				if (rail.motorSlot) {
+				// As for UART: an extruder on a toolboard is driven from the toolboard, whatever motor slot the rail has
+				if (
+					rail.motorSlot &&
+					!(utils.isExtruderToolheadAxis(rail.axis) && utils.getToolhead(rail.axis).hasToolboard())
+				) {
 					const slotPins = config.controlboard.motorSlots?.[rail.motorSlot];
 					if (slotPins == null || !hasSPI(config.controlboard.motorSlots?.[rail.motorSlot])) {
 						throw new Error(`No controlboard motor slot SPI pins defined for motor slot ${rail.motorSlot}`);

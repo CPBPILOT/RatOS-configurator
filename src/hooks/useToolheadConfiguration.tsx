@@ -89,7 +89,7 @@ export const useToolheadConfiguration = <T extends boolean = true>(
 						printer?.defaults.toolheads[0];
 					th = removeIndxHardware(th, defaults);
 				}
-				if (th.extruder.id != current.getExtruder().id) {
+				if (th.extruder.id != current.getExtruder().id || indxApplied) {
 					if (th.extruder.stepper != null) {
 						const stepper = deserializeStepper(th.extruder.stepper);
 						if (stepper != null) {

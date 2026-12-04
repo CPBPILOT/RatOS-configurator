@@ -175,6 +175,29 @@ describe('Bondtech INDX part cooling', async () => {
 	});
 });
 
+describe('Bondtech INDX extruder driver', async () => {
+	const base = await readSerializedConfig(fixture);
+
+	test('talks to the TMC2240 on the INDX even when the extruder rail has a control board motor slot', async () => {
+		// The wizard keeps the printer default's motor slot on the extruder rail (eg MOTOR2 on a V-Core 3)
+		const config = await deserializePrinterConfiguration({
+			...base,
+			rails: base.rails.map((r) => (r.axis === 'extruder' ? { ...r, motorSlot: 'MOTOR2' } : r)),
+		});
+		const files = await getFilesToWrite(config);
+		const ratos = files.find((f) => f.fileName === 'RatOS.cfg')?.content ?? '';
+		const driver = sections(ratos, 'tmc2240 extruder').flat();
+		expect(driver).toEqual(
+			expect.arrayContaining([
+				'cs_pin: toolboard_t0:PA10',
+				'spi_software_mosi_pin: toolboard_t0:PA4',
+				'spi_software_miso_pin: toolboard_t0:PA7',
+				'spi_software_sclk_pin: toolboard_t0:PA5',
+			]),
+		);
+	});
+});
+
 describe('Bondtech INDX X endstop', async () => {
 	const base = await readSerializedConfig(fixture);
 
