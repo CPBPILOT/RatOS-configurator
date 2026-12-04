@@ -28,6 +28,7 @@ import { PrinterAxis } from '@/zods/motion';
 import { parseBoardPinConfig } from '@/server/helpers/metadata';
 import { getLastPrinterSettings } from '@/server/helpers/printer-settings';
 import { queryPrinterState } from '@/server/helpers/klipper';
+import { parseBoardVersion } from '@/helpers/board-version';
 
 const inputSchema = z.object({
 	boardPath: z.string().optional(),
@@ -339,8 +340,7 @@ export const mcuRouter = router({
 					cause: error,
 				});
 			}
-			const versionRegEx = /Version:\s(v\d+\.\d+\.\d+-\d+-\w+)/;
-			return version.stdout.match(versionRegEx)?.[1];
+			return parseBoardVersion(version.stdout);
 		}),
 	compile: mcuProcedure
 		.input(

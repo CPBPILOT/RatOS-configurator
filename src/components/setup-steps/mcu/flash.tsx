@@ -14,6 +14,7 @@ import { Card } from '@/components/common/card';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ChevronRight, FileQuestion, MemoryStick, RefreshCcw, ToyBrick, Zap } from 'lucide-react';
 import { Badge } from '@/components/common/badge';
+import { isUnversionedFirmware } from '@/helpers/board-version';
 
 export const MCUFlashing = (props: MCUStepScreenProps) => {
 	const [forceReflash, setForceReflash] = useState(false);
@@ -116,10 +117,22 @@ export const MCUFlashing = (props: MCUStepScreenProps) => {
 				<InfoMessage title="Reminder">{selectedBoard?.dfu?.reminder}</InfoMessage>
 			) : null;
 		const versionMismatch =
-			boardVersion.data != null && klipperVersion != null && boardVersion.data !== klipperVersion ? (
+			boardVersion.isSuccess && boardVersion.data == null ? (
+				<WarningMessage title="Unknown firmware version">
+					RatOS couldn't read the firmware version on your {selectedBoard?.name}, so it can't tell whether the board
+					matches your pi{klipperVersion != null ? ` (version ${klipperVersion})` : ''}. Click 'flash again' below to
+					make sure it does.
+				</WarningMessage>
+			) : boardVersion.data != null && isUnversionedFirmware(boardVersion.data) ? (
+				<WarningMessage title="Unknown firmware version">
+					The firmware on your {selectedBoard?.name} was built without version information ({boardVersion.data}), so
+					RatOS can't tell whether it matches your pi{klipperVersion != null ? ` (version ${klipperVersion})` : ''}.
+					Click 'flash again' below to make sure it does.
+				</WarningMessage>
+			) : boardVersion.data != null && klipperVersion != null && boardVersion.data !== klipperVersion ? (
 				<WarningMessage title="Version mismatch">
-					The board is running version {boardVersion.data} but you your pi is on version {klipperVersion}. If you want
-					to update your board click 'flash again' below.
+					The board is running version {boardVersion.data} but your pi is on version {klipperVersion}. If you want to
+					update your board click 'flash again' below.
 				</WarningMessage>
 			) : null;
 		content = (
